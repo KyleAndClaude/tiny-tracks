@@ -3,7 +3,7 @@
   'use strict';
   var T = Track, A = Art, $ = function (id) { return document.getElementById(id); };
   var view = $('view'), c = view.getContext('2d'), body = document.body;
-  var WORLDS = ['meadow', 'snow', 'beach'], VIEW_H = 14, BIG = 1.25, TRAY = 13.2, GAP = 0.16, MAX_WAGONS = 6;
+  var WORLDS = ['meadow', 'snow', 'beach'], VIEW_H = 14, BIG = 1.25, TRAY = 17.8, GAP = 0.16, MAX_WAGONS = 6;
   var SPEEDS = [1.7, 3.1, 5];
 
   // ---- saved things ---------------------------------------------------------
@@ -606,7 +606,7 @@
     });
   }
   function blobOf(g, x, y, r, col) { A.dot(g, x, y, r, col); A.dot(g, x + r * 0.75, y + r * 0.6, r * 0.42, col); A.dot(g, x - r * 0.85, y - r * 0.5, r * 0.36, col); A.dot(g, x - r * 0.3, y - r * 0.35, r * 0.24, 'rgba(255,255,255,.65)'); }
-  function shedBadge(n) { var r = 2.9 * R; return { x: (W - TRAY * R) / 2 + (n - (S.slots.length - 1) / 2) * 7 * R, y: H - 3.7 * R, r: r }; }
+  function shedBadge(n) { var w = W - TRAY * R, step = Math.min(7 * R, (w - R) / S.slots.length), r = Math.min(2.9 * R, step * 0.44); return { x: w / 2 + (n - (S.slots.length - 1) / 2) * step, y: H - 3.7 * R, r: r }; }
   function held() { var h = null; fingers.forEach(function (f) { if (f.lifted) h = f; }); return h; }
   function shedAt(x, y) { var L = shedLayout(), n = -1; if (y > L.y - 170 * L.k && y < L.y + 20) L.v.forEach(function (v, i) { if (Math.abs(x - v.x) < v.w / 2 + 6) n = i; }); return n; }
   function shedAdd(k, x) {
@@ -630,7 +630,7 @@
     world: [
       { pic: 'curve', col: '#e8443a', all: ['straight', 'curve', 'bend', 'short', 'switch', 'turntable', 'bridge', 'drawbridge', 'hill', 'crossing'] },
       { pic: 'police', col: '#f7c524', all: ['station', 'grand', 'halt', 'shed', 'police', 'fire', 'tunnel', 'wash', 'crane'] },
-      { pic: 'house', col: '#f59a1c', all: ['house', 'barn', 'castle', 'bakery', 'windmill', 'lighthouse', 'tent', 'wheel'] },
+      { pic: 'house', col: '#ff7eb6', all: ['house', 'barn', 'castle', 'bakery', 'windmill', 'lighthouse', 'tent', 'wheel'] },
       { pic: 'tree', col: '#35ad4c', all: ['tree', 'pine', 'apple', 'flowers', 'mushroom', 'rocks', 'boat', 'balloon'] },
       { pic: 'girl', col: '#2f8fe8', all: ['girl', 'boy', 'cow', 'sheep', 'pig', 'duck', 'dog', 'giraffe'] },
       { pic: 'steam', col: '#9b5de5', all: ['#0', '#1', '#2', '#3', '#4', '#5', 'shop'] }
@@ -664,7 +664,7 @@
     });
     set[tab].all.forEach(function (k) {
       var b = document.createElement('button'), wide = k === 'shop', train = k[0] === '#' && k.length === 2; b.className = 'cell' + (wide ? ' wide' : '') + (wide ? ' shop' : train ? ' train' : ''); b.dataset.k = k; b.setAttribute('aria-label', k);
-      b.appendChild(wide ? pic(k, 10.5, 5.6) : train ? pic(k, 5.6, 6.4) : pic(k, 5.2, 5.2));
+      b.appendChild(wide ? pic(k, 10.5, 5.6) : train ? pic(k, 4.9, 5.6) : pic(k, 5.2, 5.2));
       b.addEventListener('pointerdown', function (e) { grab(e, k); }); if (k === 'crane') b.className += ' span'; cells.appendChild(b);
     });
     $('big').innerHTML = screen === 'shed' ? GO : PLAY; if (screen === 'shed') $('big').classList.remove('wow');

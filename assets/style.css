@@ -27,20 +27,23 @@ button:focus-visible { outline: .25rem solid #fff; }
 @keyframes wave { from { transform: rotate(-7deg); } to { transform: rotate(9deg); } }
 @keyframes hop { 40% { transform: translateY(-1.600rem) scale(.96, 1.06); } 75% { transform: scale(1.06, .94); } }
 
-#tray { position: absolute; right: 0; top: 0; bottom: 0; width: 13.2rem; background: #e88f12; border-left: .5rem solid #ffc14d; padding: .6rem; transition: transform .35s; display: flex; flex-direction: column; box-shadow: -.3rem 0 .8rem rgba(0,0,0,.18); }
-#tabs { position: absolute; right: 100%; top: 5.900rem; margin-right: .1rem; }
-.tab { display: flex; align-items: center; width: 4.700rem; height: 4.700rem; margin-bottom: .42rem; border-radius: 2.700rem 0 0 2.700rem; padding-left: .55rem; opacity: .95; transform: translateX(1rem); transition: transform .15s; box-shadow: -.15rem .25rem 0 rgba(0,0,0,.15); }
-.tab.on { transform: none; }
-.tab canvas { width: 3.500rem; height: 3.500rem; background: rgba(255,255,255,.92); border-radius: 50%; }
+#tray { position: absolute; right: 0; top: 0; bottom: 0; width: 17.8rem; background: #e88f12; border-left: .5rem solid #ffc14d; padding: .6rem; transition: transform .35s; display: flex; flex-direction: column; box-shadow: -.3rem 0 .8rem rgba(0,0,0,.18); }
+/* The tabs sit inside the menu, in their own column beside the pieces. */
+#tabs { position: absolute; left: .6rem; top: 6.350rem; bottom: .6rem; width: 4.200rem; display: flex; flex-direction: column; }
+.tab { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; width: 100%; padding: 0; margin-bottom: .5rem; border-radius: 1.100rem; border: .22rem solid transparent; box-shadow: 0 .22rem 0 rgba(0,0,0,.16); }
+.tab:last-child { margin-bottom: 0; }
+.tab.on { border-color: #fff; }
+.tab canvas { width: 3.300rem; height: 3.300rem; background: rgba(255,255,255,.8); border-radius: 50%; }
+.tab.on canvas { background: #fff; }
 #big { height: 5rem; flex: none; border-radius: 1.6rem; background: #35ad4c; border: .28rem solid #fff; box-shadow: 0 .3rem 0 rgba(0,0,0,.2), inset 0 -.4rem 0 rgba(0,0,0,.12); margin-bottom: .75rem; display: flex; align-items: center; justify-content: center; }
 #big svg { height: 74%; fill: #fff; }
 #big.wow { animation: wow .7s ease-in-out infinite alternate; }
 @keyframes wow { to { transform: scale(1.09); box-shadow: 0 0 0 .6rem rgba(255,255,255,.45); } }
-#cells { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; grid-gap: .5rem; }
+#cells { flex: 1; margin-left: 4.700rem; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; grid-gap: .5rem; }
 .cell { background: rgba(255,255,255,.86); border-radius: 1.100rem; display: flex; align-items: center; justify-content: center; box-shadow: 0 .22rem 0 rgba(0,0,0,.16); min-height: 0; min-width: 0; overflow: hidden; }
 .cell canvas { width: 5.200rem; height: 5.200rem; pointer-events: none; }
 .cell.wide { grid-column: 1 / 3; } .cell.wide canvas { width: 10.500rem; height: 5.600rem; }
-.cell.train canvas { width: 5.600rem; height: 6.400rem; }
+.cell.train canvas { width: 4.900rem; height: 5.600rem; }
 .cell.span { grid-column: 1 / 3; }
 .cell.shop { background: #2f8fe8; }
 #bin { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: rgba(214,58,48,.93); display: none; align-items: center; justify-content: center; pointer-events: none; }
@@ -65,5 +68,5 @@ body.home #left, body.home #bear, body.home #tray { display: none; }
 body.shed #bear, body.shed .build { display: none; }
 body.shed #tray { background: #2f6fd0; border-color: #7fb7f5; }
 body:not(.play) #drive, body:not(.play) #stopPlay { display: none; }
-body.play #tray { transform: translateX(19rem); } body.play .build, body.play #bear { display: none; }
+body.play #tray { transform: translateX(20rem); } body.play .build, body.play #bear { display: none; }
 @media (prefers-reduced-motion: reduce) { #paw, #big.wow { animation: none !important; } }
