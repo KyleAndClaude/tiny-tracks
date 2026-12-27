@@ -1,0 +1,99 @@
+// Plays the real app in Chromium with touch, the way a child would. Run with: node test/play.js [folder for screenshots] [only tests with this in the name]
+const { chromium } = require('playwright'), assert = require('node:assert'), path = require('path');
+const url = 'file://' + path.resolve(__dirname, '../assets/index.html'), shots = process.argv[2], only = process.argv[3] || '';
+(async () => {
+  const browser = await chromium.launch();
+  let failed = 0;
+  const run = (name, size, fn) => name.includes(only) && play(name, size, fn).catch(e => { failed++; console.log('NOT OK -', name, '\n', e.stack.split('\n').slice(0, 9).join('\n')); });
+  const play = async (name, size, fn) => {
+    const ctx = await browser.newContext({ viewport: size, hasTouch: true }), p = await ctx.newPage(), errors = [];
+    p.on('pageerror', e => errors.push(e.stack)); p.on('console', m => m.type() === 'error' && errors.push(m.text()));
+    const cdp = await ctx.newCDPSession(p), live = new Map();
+    // Finger 1 is a real touch. The browser cannot lift one simulated touch while another stays down, so other fingers are pointer events.
+    const send = (id, type) => {
+      const [x, y] = live.get(id);
+      if (id === 1) return cdp.send('Input.dispatchTouchEvent', { type: 'touch' + type, touchPoints: type === 'End' ? [] : [{ id, x, y }] });
+      return p.evaluate(([id, type, x, y]) => (document.elementFromPoint(x, y) || document.body).dispatchEvent(new PointerEvent({ Start: 'pointerdown', Move: 'pointermove', End: 'pointerup' }[type], { pointerId: 90 + id, clientX: x, clientY: y, bubbles: true, cancelable: true, pointerType: 'touch' })), [id, type, x, y]);
+    };
+    const t = {
+      p, wait: ms => p.waitForTimeout(ms), pic: n => shots && p.screenshot({ path: `${shots}/${n}.png` }),
+      down: (id, x, y) => (live.set(id, [x, y]), send(id, 'Start')),
+      move: async (id, x, y, n = 8) => { const [a, b] = live.get(id); for (let i = 1; i <= n; i++) { live.set(id, [a + (x - a) * i / n, b + (y - b) * i / n]); await send(id, 'Move'); await p.waitForTimeout(n > 3 ? 16 : 6); } },
+      up: async id => { await send(id, 'End'); live.delete(id); },
+      mid: async s => { const r = await p.locator(s).first().boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; },
+      tapAt: async (x, y) => { await t.down(1, x, y); await p.waitForTimeout(30); await t.up(1); await p.waitForTimeout(120); },
+      tap: async s => t.tapAt(...await t.mid(s)),
+      drag: async (from, to) => { await t.down(1, ...from); await t.move(1, ...to); await p.waitForTimeout(80); await t.up(1); await p.waitForTimeout(200); },
+      state: () => p.evaluate(() => { const s = tiny.state(); return { screen: s.screen, playing: s.playing, open: s.open, n: s.world ? s.world.p.length : 0, items: s.world ? s.world.i.length : 0, kinds: s.world ? s.world.p.map(q => q.k + (q.side || '')) : [], ends: s.world ? Track.openEnds(s.world.p).map(e => [s.sx(e.x), s.sy(e.y)]) : [], mids: s.world ? s.world.p.map(q => { const m = Track.centre(q); return [s.sx(m[0]), s.sy(m[1])]; }) : [], trains: s.trains.map(q => ({ cars: q.cars.length, at: q.pos[0], v: q.v })) }; })
+    };
+    await p.goto(url); await p.waitForTimeout(400);
+    await fn(t);
+    assert.deepEqual(errors, []); await ctx.close(); console.log('ok -', name);
+    return true;
+  };
+  const HD8 = { width: 960, height: 600 };
+  await Promise.all([
+    run('drag pieces from the tray, and they click together', HD8, async t => {
+      await t.pic('home'); await t.tap('.card'); await t.wait(300);
+      await t.drag(await t.mid('[data-k=straight]'), [360, 260]);
+      let s = await t.state(); assert.equal(s.n, 1); assert.equal(s.open, 2);
+      const e = s.ends.sort((a, b) => b[0] - a[0])[0];
+      await t.down(1, ...await t.mid('[data-k=curve]')); await t.move(1, e[0] + 70, e[1] + 100); await t.wait(100); await t.pic('dragging'); await t.up(1); await t.wait(300);
+      s = await t.state(); assert.equal(s.n, 2); assert.equal(s.open, 2); assert.equal(s.kinds[1], 'curve1');
+      await t.tap('#undo'); assert.equal((await t.state()).n, 1);
+      await t.drag((await t.state()).mids[0], [880, 400]); assert.equal((await t.state()).n, 0, 'dropping on the tray throws it away');
+      await t.tap('#undo'); assert.equal((await t.state()).n, 1);
+    }),
+    run('four taps on the curve make a circle, with a train on it', HD8, async t => {
+      await t.tap('.card'); await t.wait(300);
+      for (let i = 0; i < 4; i++) await t.tap('[data-k=curve]');
+      let s = await t.state(); assert.equal(s.n, 4); assert.equal(s.open, 0); assert.equal(s.trains.length, 1);
+      await t.wait(1500); await t.tap('#big'); await t.wait(1500);
+      s = await t.state(); const a = s.trains[0].at; assert.ok(s.playing && s.trains[0].v > 2);
+      await t.wait(700); const b = (await t.state()).trains[0].at; assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) > 1); await t.pic('running');
+      await t.tap('#stop'); await t.wait(900); assert.equal((await t.state()).trains[0].v, 0);
+    }),
+    run('a palm resting on the screen does not stop play', HD8, async t => {
+      await t.tap('.card'); await t.wait(300);
+      await t.down(7, 200, 330); await t.drag(await t.mid('[data-k=straight]'), [420, 200]); assert.equal((await t.state()).n, 1); await t.up(7);
+    }),
+    run('clearing needs a long press, and can be undone', HD8, async t => {
+      await t.tap('.card'); await t.wait(300); await t.tap('#bear'); await t.wait(300);
+      const n = (await t.state()).n; assert.ok(n > 4); await t.tap('#clear'); assert.equal((await t.state()).n, n);
+      await t.down(1, ...await t.mid('#clear')); await t.wait(1500); await t.up(1); assert.equal((await t.state()).n, 0);
+      await t.tap('#undo'); assert.equal((await t.state()).n, n); assert.equal((await t.state()).open, 0);
+    }),
+    run('the workshop changes the train, and it is all remembered', HD8, async t => {
+      await t.tap('.card >> nth=2'); await t.wait(300); await t.tap('#bear'); await t.wait(500);
+      await t.tap('[data-tab="4"]'); await t.tap('[data-k=shop]'); await t.wait(800); assert.equal((await t.state()).screen, 'shed');
+      await t.tap('[data-tab="1"]'); await t.tap('[data-k=zoo]'); await t.tap('[data-tab="0"]'); await t.tap('[data-k=diesel]'); await t.tap('[data-tab="2"]'); await t.tap('.cell >> nth=6'); await t.wait(900); await t.pic('workshop');
+      await t.tap('#big'); await t.wait(700); const s = await t.state(); assert.equal(s.screen, 'world'); assert.equal(s.trains.length, 1); assert.equal(s.trains[0].cars, 5);
+      await t.pic('beach'); await t.tap('#goHome'); await t.wait(300); await t.p.reload(); await t.wait(400); await t.pic('home-saved'); await t.tap('.card >> nth=2'); await t.wait(300);
+      const r = await t.state(); assert.equal(r.n, s.n); assert.equal(r.trains[0].cars, 5); assert.deepEqual(r.kinds, s.kinds);
+    }),
+    run('every piece and toy can be added by tapping', HD8, async t => {
+      await t.tap('.card'); await t.wait(300);
+      for (const k of ['station', 'crossing', 'tunnel', 'wash']) { await t.tap(`[data-tab="${/station|wash/.test(k) ? 1 : 0}"]`); await t.tap(`[data-k=${k}]`); }
+      await t.tap('[data-tab="0"]'); await t.tap('[data-k=switch]'); assert.equal((await t.state()).n, 5);
+      await t.tap('#bear'); await t.wait(900); for (let i = 0; i < 2; i++) { await t.tap('#bear'); await t.wait(300); }
+      const before = (await t.state()).items;
+      for (const [tab, l] of [[1, ['house', 'barn', 'windmill', 'lighthouse', 'tent', 'wheel']], [2, ['tree', 'pine', 'apple', 'flowers', 'mushroom', 'rocks', 'boat', 'balloon']], [3, ['girl', 'boy', 'cow', 'sheep', 'pig', 'duck', 'dog', 'giraffe']]]) { await t.tap(`[data-tab="${tab}"]`); for (const k of l) await t.tap(`[data-k=${k}]`); }
+      assert.equal((await t.state()).items, before + 22); await t.tap('[data-tab="4"]'); await t.tap('.cell >> nth=1'); await t.tap('.cell >> nth=2'); await t.wait(900); await t.pic('busy');
+      await t.tap('#big'); await t.wait(5000); await t.pic('busy-running');
+    }),
+    ...[[1, HD8], [2, { width: 1280, height: 800 }], [3, { width: 1024, height: 600 }]].map(([seed, size]) => run(`random mashing, seed ${seed}, ${size.width}x${size.height}`, size, async t => {
+      let q = seed * 7919; const rnd = n => (q = Math.imul(q, 1664525) + 1013904223 >>> 0) / 4294967296 * n;
+      await t.tap(`.card >> nth=${seed - 1}`); await t.wait(300);
+      for (let i = 0; i < 260; i++) {
+        const x = rnd(size.width), y = rnd(size.height), r = rnd(10);
+        if ((await t.state()).screen === 'home') { await t.tap('.card'); await t.wait(150); }
+        if (r < 4) { await t.down(1, x, y); await t.up(1); await t.wait(20); } else if (r < 8) { await t.down(1, size.width * (0.8 + rnd(0.2)), y); await t.move(1, x, rnd(size.height), 3); await t.up(1); }
+        else { await t.down(2, rnd(size.width), rnd(size.height)); await t.down(1, x, y); await t.move(2, rnd(size.width), rnd(size.height), 3); await t.move(1, rnd(size.width), rnd(size.height), 3); await t.up(1); await t.up(2); }
+        const bad = await t.p.evaluate(() => { const s = tiny.state(), w = s.world; if (!w) return ''; const id = new Set(w.p.map(p => p.id)); if (id.size !== w.p.length) return 'same id twice'; if (w.p.some(p => !Track.inside(p))) return 'track outside'; { const o = w.p.filter(p => Track.overlaps(p, w.p)); if (o.length) return 'stacked track ' + JSON.stringify(o); } if (!isFinite(s.cam.x + s.cam.y)) return 'camera'; if (s.trains.some(t => t.pos.some(a => !isFinite(a[0] + a[1] + a[2])))) return 'train'; return ''; });
+        assert.equal(bad && `${bad} at step ${i}`, '');
+      }
+      await t.pic('mash' + seed);
+    }))
+  ]);
+  await browser.close(); process.exit(failed ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

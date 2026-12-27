@@ -1,1 +1,43 @@
-# tiny-tracks
+# Tiny Tracks
+
+A wooden train set for small children, made for Amazon Fire tablets. It also runs on other Android tablets.
+
+There is nothing to read, nothing to lose and no way to get stuck.
+
+## How it plays
+
+- **Build:** drag a piece to the railway and it clicks on. A curve bends whichever way the finger goes. Tapping a piece adds it to the end of the track, so four taps on the curve make a circle.
+- **The bear helps:** tap him and he finishes the track, or builds a new one on an empty map.
+- **Play:** the green button sets the trains off. Tap a train to hear its whistle, tap the points to switch them, and tap animals and buildings to see what they do.
+- **Water is fine:** track laid over water turns into a bridge.
+- **Workshop:** the hammer and spanner open the train shed, with 4 engines, 8 wagons and paint. There are three trains to keep.
+- **Three places:** meadow, snow and beach. Each keeps its own railway, saved automatically.
+
+To throw something away, drag it onto the tray. The blue arrow undoes. The broom clears the map, but only after a long press.
+
+## For grown-ups
+
+- No adverts, purchases, accounts or internet use. The app asks for no Android permissions.
+- The Back gesture never leaves the app. To stop the Home gesture too, use Amazon Kids or your tablet's screen pinning.
+- The sound button is on the first screen.
+
+### Install on a Fire tablet
+
+1. Copy `TinyTracks.apk` to the tablet, for example by email or USB cable.
+2. Open it from the Files app, and allow that app to install unknown apps when asked.
+3. If your child uses an Amazon Kids profile, open Amazon Kids on the parent profile and add Tiny Tracks to the child's content.
+
+## For developers
+
+The game is plain JavaScript and canvas in `assets/`, with no libraries. Open `assets/index.html` in a browser to try it.
+`src/` is a small Android app that shows it full screen.
+
+| File | What it does |
+|---|---|
+| `assets/track.js` | Track shapes, joining, the bear's route finder and train movement |
+| `assets/art.js` | All the drawings |
+| `assets/sound.js` | All the sounds, made in code |
+| `assets/game.js` | Screens, touch, building, the workshop and play |
+
+Test with `node --test "test/*.test.js"`, and `node test/play.js`, which plays the game with simulated touches and needs Playwright.
+Build with `build.sh`; the instructions are at the top of the file.

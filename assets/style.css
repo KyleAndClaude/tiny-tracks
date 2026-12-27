@@ -1,0 +1,67 @@
+/* 1rem is set from the screen size in game.js, so everything scales to any tablet. */
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; touch-action: none; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #7ec4ee; overscroll-behavior: none; }
+body { position: fixed; font-family: "Baloo 2", "Comic Sans MS", "Trebuchet MS", sans-serif; }
+canvas { display: block; }
+#view { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+button { border: 0; background: none; cursor: pointer; }
+button:focus-visible { outline: .25rem solid #fff; }
+
+.round { position: relative; width: 4.6rem; height: 4.6rem; border-radius: 50%; border: .28rem solid rgba(255,255,255,.95); box-shadow: 0 .3rem 0 rgba(0,0,0,.2), inset 0 -.4rem 0 rgba(0,0,0,.12); display: flex; align-items: center; justify-content: center; transition: transform .1s; }
+.round:active, .cell:active, #big:active { transform: scale(.92); }
+.round svg { width: 60%; height: 60%; fill: #fff; }
+.huge { width: 6.4rem; height: 6.4rem; }
+.yellow { background: #f9a51a; } .blue { background: #2f8fe8; } .red { background: #e8443a; } .green { background: #35ad4c; }
+
+#left { position: absolute; left: .8rem; top: .8rem; }
+#left .round { margin-bottom: .8rem; }
+#undo.off { opacity: .35; }
+#clear i { position: absolute; left: -.28rem; top: -.28rem; right: -.28rem; bottom: -.28rem; border-radius: 50%; border: .5rem solid #ffd02e; opacity: 0; transform: scale(1.7); }
+#clear.held i { opacity: 1; transform: scale(1); transition: transform 1.2s linear, opacity .2s; }
+
+#bear { position: absolute; left: .6rem; bottom: -.6rem; width: 8.2rem; height: 8.9rem; transform-origin: 50% 100%; transition: transform .25s; }
+#bear svg { width: 100%; height: 100%; overflow: visible; }
+#paw { transform-origin: 92px 128px; }
+#bear.ready #paw { animation: wave 1.1s ease-in-out infinite alternate; }
+#bear.hop { animation: hop .5s; }
+@keyframes wave { from { transform: rotate(-7deg); } to { transform: rotate(9deg); } }
+@keyframes hop { 40% { transform: translateY(-1.600rem) scale(.96, 1.06); } 75% { transform: scale(1.06, .94); } }
+
+#tray { position: absolute; right: 0; top: 0; bottom: 0; width: 13.2rem; background: #e88f12; border-left: .5rem solid #ffc14d; padding: .6rem; transition: transform .35s; display: flex; flex-direction: column; box-shadow: -.3rem 0 .8rem rgba(0,0,0,.18); }
+#tabs { position: absolute; right: 100%; top: 5.900rem; margin-right: .1rem; }
+.tab { display: flex; align-items: center; width: 4.700rem; height: 5.400rem; margin-bottom: .55rem; border-radius: 2.700rem 0 0 2.700rem; padding-left: .55rem; opacity: .95; transform: translateX(1rem); transition: transform .15s; box-shadow: -.15rem .25rem 0 rgba(0,0,0,.15); }
+.tab.on { transform: none; }
+.tab canvas { width: 3.500rem; height: 3.500rem; background: rgba(255,255,255,.92); border-radius: 50%; }
+#big { height: 5rem; flex: none; border-radius: 1.6rem; background: #35ad4c; border: .28rem solid #fff; box-shadow: 0 .3rem 0 rgba(0,0,0,.2), inset 0 -.4rem 0 rgba(0,0,0,.12); margin-bottom: .75rem; display: flex; align-items: center; justify-content: center; }
+#big svg { height: 74%; fill: #fff; }
+#big.wow { animation: wow .7s ease-in-out infinite alternate; }
+@keyframes wow { to { transform: scale(1.09); box-shadow: 0 0 0 .6rem rgba(255,255,255,.45); } }
+#cells { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; grid-gap: .5rem; }
+.cell { background: rgba(255,255,255,.86); border-radius: 1.100rem; display: flex; align-items: center; justify-content: center; box-shadow: 0 .22rem 0 rgba(0,0,0,.16); min-height: 0; min-width: 0; overflow: hidden; }
+.cell canvas { width: 5.200rem; height: 5.200rem; pointer-events: none; }
+.cell.wide { grid-column: 1 / 3; } .cell.wide canvas { width: 10.500rem; height: 5.600rem; }
+.cell.shop { background: #2f8fe8; }
+#bin { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: rgba(214,58,48,.93); display: none; align-items: center; justify-content: center; pointer-events: none; }
+#bin svg { width: 6rem; fill: #fff; } #tray.bin #bin { display: flex; } #tray.over #bin svg { transform: scale(1.35); }
+
+#drive { position: absolute; left: 0; right: 0; bottom: 1rem; display: flex; justify-content: center; align-items: flex-end; pointer-events: none; transition: transform .35s; }
+#drive .round { margin: 0 .8rem; pointer-events: auto; } #drive .round:not(.huge) { width: 5.400rem; height: 5.400rem; }
+#stopPlay { position: absolute; right: 1rem; top: 1rem; width: 5.800rem; height: 5.800rem; }
+#float { position: absolute; left: 0; top: 0; width: 9rem; height: 9rem; pointer-events: none; display: none; }
+#hand { position: absolute; left: 0; top: 0; width: 4rem; height: 4.700rem; display: none; pointer-events: none; filter: drop-shadow(0 .2rem .2rem rgba(0,0,0,.3)); }
+
+#home { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; flex-direction: column; align-items: center; justify-content: center; }
+h1 { font-size: 4.600rem; line-height: 1; color: #fff; text-shadow: 0 .3rem 0 #e8443a, 0 .55rem .1rem rgba(0,0,0,.22); margin-bottom: 1.800rem; font-weight: 800; }
+#cards { display: flex; justify-content: center; margin-bottom: 9rem; }
+.card { width: 16rem; height: 13.500rem; margin: 0 .9rem; border-radius: 2rem; overflow: hidden; border: .55rem solid #fff; box-shadow: 0 .5rem 0 rgba(0,0,0,.18); transition: transform .12s; background: #fff; }
+.card:active { transform: scale(.95); } .card canvas { width: 100%; height: 100%; border-radius: 1.400rem; }
+#sound { position: absolute; left: 1rem; bottom: 1rem; }
+
+/* What shows on each screen */
+body.home #home { display: flex; }
+body.home #left, body.home #bear, body.home #tray { display: none; }
+body.shed #bear, body.shed .build { display: none; }
+body.shed #tray { background: #2f6fd0; border-color: #7fb7f5; }
+body:not(.play) #drive, body:not(.play) #stopPlay { display: none; }
+body.play #tray { transform: translateX(19rem); } body.play .build, body.play #bear { display: none; }
+@media (prefers-reduced-motion: reduce) { #paw, #big.wow { animation: none !important; } }

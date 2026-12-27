@@ -1,0 +1,404 @@
+/* Track geometry and train movement. No drawing in here, so it can be tested in Node.
+ *
+ * Every piece starts and ends on a whole-number grid point and points in one of 8 directions.
+ * That is what makes a loop close exactly, however a small child puts it together. */
+(function (root) {
+  'use strict';
+  var D = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+  var KINDS = {
+    straight: { shape: 'S', len: 3 }, short: { shape: 'S', len: 1 },
+    curve: { shape: 'C', n: 2 }, bend: { shape: 'C', n: 1 }, 'switch': { shape: 'W' },
+    bridge: { shape: 'S', len: 3 }, tunnel: { shape: 'S', len: 3 }, crossing: { shape: 'S', len: 3 },
+    station: { shape: 'S', len: 3, sided: true }, wash: { shape: 'S', len: 3 }
+  };
+  var W = 44, H = 30, MARGIN = 0.9;
+  function mod8(h) { return ((h % 8) + 8) % 8; }
+  function lenOf(p) { return p.len || KINDS[p.k].len; }
+  // Diagonal grid steps are longer, so a 3-long straight is 2 diagonal steps (2.83).
+  function steps(h, len) { return h % 2 ? (len >= 2 ? 2 : 1) : len; }
+
+  // ---- shape of one piece -------------------------------------------------
+  function line(pts, x, y, h, n) {
+    var d = D[h], a = Math.atan2(d[1], d[0]), m = Math.max(2, Math.ceil(n * Math.hypot(d[0], d[1]) * 4));
+    for (var i = pts.length ? 1 : 0; i <= m; i++) pts.push([x + d[0] * n * i / m, y + d[1] * n * i / m, a]);
+    return [x + d[0] * n, y + d[1] * n, h];
+  }
+  function arc(pts, x, y, h, side) {
+    var h2 = mod8(h + side), a = D[h], b = D[h2], K = 0.64;
+    var mx = x + a[0], my = y + a[1], ex = mx + b[0], ey = my + b[1];
+    var c1x = x + a[0] * K, c1y = y + a[1] * K, c2x = ex - b[0] * K, c2y = ey - b[1] * K;
+    for (var i = pts.length ? 1 : 0; i <= 10; i++) {
+      var t = i / 10, u = 1 - t;
+      var dx = 3 * u * u * (c1x - x) + 6 * u * t * (c2x - c1x) + 3 * t * t * (ex - c2x);
+      var dy = 3 * u * u * (c1y - y) + 6 * u * t * (c2y - c1y) + 3 * t * t * (ey - c2y);
+      pts.push([u * u * u * x + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t * t * t * ex,
+        u * u * u * y + 3 * u * u * t * c1y + 3 * u * t * t * c2y + t * t * t * ey, Math.atan2(dy, dx)]);
+    }
+    return [ex, ey, h2];
+  }
+  function build(p) {
+    var K = KINDS[p.k], side = p.side || 1, out = { ends: [{ x: p.x, y: p.y, h: mod8(p.h + 4) }], paths: [] };
+    function add(fn) {
+      var pts = [], e = fn(pts), cum = [0];
+      for (var i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      out.ends.push({ x: e[0], y: e[1], h: e[2] });
+      out.paths.push({ pts: pts, cum: cum, len: cum[cum.length - 1] });
+    }
+    if (K.shape === 'S') add(function (q) { return line(q, p.x, p.y, p.h, steps(p.h, lenOf(p))); });
+    else if (K.shape === 'C') add(function (q) {
+      var e = [p.x, p.y, p.h];
+      for (var i = 0; i < K.n; i++) e = arc(q, e[0], e[1], e[2], side);
+      return e;
+    });
+    else {
+      add(function (q) { return line(q, p.x, p.y, p.h, steps(p.h, 3)); });
+      add(function (q) { return arc(q, p.x, p.y, p.h, side); });
+    }
+    return out;
+  }
+  function geo(p) {
+    var key = p.k + p.x + ',' + p.y + ',' + p.h + ',' + (p.side || 1) + ',' + (p.len || 0);
+    if (p._key !== key) {
+      Object.defineProperty(p, '_key', { value: key, writable: true, configurable: true, enumerable: false });
+      Object.defineProperty(p, '_geo', { value: build(p), writable: true, configurable: true, enumerable: false });
+    }
+    return p._geo;
+  }
+  function ends(p) { return geo(p).ends; }
+  function centre(p) {
+    var g = geo(p), a = g.paths[0], m = at(a, a.len / 2);
+    if (KINDS[p.k].shape === 'W') { var n = at(g.paths[1], g.paths[1].len * 0.8); return [(m[0] + n[0]) / 2, (m[1] + n[1]) / 2, m[2]]; }
+    if (KINDS[p.k].sided) { var s = p.side || 1; return [m[0] - Math.sin(m[2]) * s * 0.7, m[1] + Math.cos(m[2]) * s * 0.7, m[2]]; }
+    return m;
+  }
+  function at(path, s) {
+    var c = path.cum, P = path.pts, i = 1;
+    s = Math.max(0, Math.min(path.len, s));
+    while (i < c.length - 1 && c[i] < s) i++;
+    var t = (s - c[i - 1]) / (c[i] - c[i - 1]), a = P[i - 1], b = P[i], da = b[2] - a[2];
+    if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + da * t];
+  }
+
+  // ---- joining pieces -----------------------------------------------------
+  function key(x, y, h) { return x + ',' + y + ',' + h; }
+  function index(pieces) {
+    var m = new Map();
+    pieces.forEach(function (p) {
+      ends(p).forEach(function (e, i) {
+        var k = key(e.x, e.y, e.h), l = m.get(k);
+        if (l) l.push({ p: p, i: i }); else m.set(k, [{ p: p, i: i }]);
+      });
+    });
+    return m;
+  }
+  function mate(idx, p, i) {
+    var e = ends(p)[i], l = idx.get(key(e.x, e.y, mod8(e.h + 4)));
+    if (l) for (var j = 0; j < l.length; j++) if (l[j].p !== p) return l[j];
+    return null;
+  }
+  function openEnds(pieces, idx) {
+    idx = idx || index(pieces);
+    var out = [];
+    pieces.forEach(function (p) {
+      ends(p).forEach(function (e, i) { if (!mate(idx, p, i)) out.push({ x: e.x, y: e.y, h: e.h, p: p, i: i }); });
+    });
+    return out;
+  }
+  function inside(p) {
+    return geo(p).paths.every(function (q) {
+      return q.pts.every(function (a) { return a[0] >= MARGIN && a[1] >= MARGIN && a[0] <= W - MARGIN && a[1] <= H - MARGIN; });
+    });
+  }
+  // Tracks may cross. They may not lie along the top of each other.
+  function overlaps(p, pieces) {
+    var g = geo(p), mine = [], hit = 0;
+    g.paths.forEach(function (q) {
+      q.pts.forEach(function (a) {
+        if (g.ends.every(function (e) { return Math.hypot(e.x - a[0], e.y - a[1]) > 0.45; })) mine.push(a);
+      });
+    });
+    mine.forEach(function (a) {
+      if (pieces.some(function (o) {
+        if (o === p || Math.abs(o.x - a[0]) > 5 || Math.abs(o.y - a[1]) > 5) return false;
+        return geo(o).paths.some(function (q) {
+          return q.pts.some(function (b) {
+            return Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.42 && Math.abs(Math.sin(a[2] - b[2])) < 0.5;
+          });
+        });
+      })) hit++;
+    });
+    return mine.length > 0 && hit / mine.length > 0.34;
+  }
+  // Checked both ways round, or a long piece could hide a short one.
+  function stacked(p, pieces) {
+    return overlaps(p, pieces) || pieces.some(function (o) {
+      return o !== p && Math.abs(o.x - p.x) < 9 && Math.abs(o.y - p.y) < 9 && overlaps(o, [p]);
+    });
+  }
+  // Never let a loose end run into the edge of the world: there must be room to curve away.
+  function canTurn(p, pieces) {
+    return ends(p).every(function (e) {
+      var joined = pieces.some(function (o) {
+        return o !== p && ends(o).some(function (f) { return f.x === e.x && f.y === e.y && f.h === mod8(e.h + 4); });
+      });
+      return joined || inside(attach('curve', e, 1, 0)) || inside(attach('curve', e, -1, 0));
+    });
+  }
+  function fits(p, pieces) { return inside(p) && canTurn(p, pieces) && !stacked(p, pieces); }
+
+  // Put connector `ci` of a new piece onto an open end.
+  function attach(k, end, side, ci, len) {
+    var p = { k: k, x: end.x, y: end.y, h: end.h, side: side || 1 };
+    if (len) p.len = len;
+    if (ci) {
+      p.h = mod8(end.h + 4 - (ci === 2 ? p.side : 0));
+      var e = ends({ k: k, x: 0, y: 0, h: p.h, side: p.side, len: p.len })[ci];
+      p.x = end.x - e.x; p.y = end.y - e.y;
+    }
+    return p;
+  }
+  // Is another open end straight ahead, closer than a full straight? Then how long is the gap?
+  function gapAhead(end, open) {
+    var best = 0, d = D[end.h], max = end.h % 2 ? 1 : 2;
+    open.forEach(function (o) {
+      if (o.h !== mod8(end.h + 4)) return;
+      for (var n = 1; n <= max; n++) if (o.x === end.x + d[0] * n && o.y === end.y + d[1] * n && (!best || n < best)) best = n;
+    });
+    return best;
+  }
+  function options(k, end, open) {
+    var K = KINDS[k], out = [], s;
+    if (K.shape === 'S') {
+      var len = k === 'straight' ? gapAhead(end, open) : 0;
+      out.push(attach(k, end, 1, 0, len));
+      if (K.sided) out.push(attach(k, end, -1, 0));
+    } else for (s = -1; s <= 1; s += 2) {
+      out.push(attach(k, end, s, 0));
+      if (K.shape === 'W') { out.push(attach(k, end, s, 1)); out.push(attach(k, end, s, 2)); }
+    }
+    return out;
+  }
+  // The best way to click a piece held at (x, y) onto the track, or null.
+  function snap(k, x, y, pieces, reach) {
+    var open = openEnds(pieces), best = null, score = reach || 2.3;
+    open.forEach(function (end) {
+      if (Math.hypot(end.x - x, end.y - y) > 5) return;
+      options(k, end, open).forEach(function (p) {
+        var c = centre(p), d = Math.hypot(c[0] - x, c[1] - y);
+        d = Math.min(d, Math.hypot(end.x - x, end.y - y) + 0.6);
+        d += Math.hypot(c[0] - x, c[1] - y) * 0.05;
+        ends(p).forEach(function (e) {
+          if ((e.x !== end.x || e.y !== end.y) && open.some(function (o) { return o.x === e.x && o.y === e.y && o.h === mod8(e.h + 4); })) d -= 0.5;
+        });
+        if (d < score && fits(p, pieces)) { score = d; best = p; }
+      });
+    });
+    return best;
+  }
+
+  // ---- the helper: finish the track between two open ends -----------------
+  // Dijkstra over every grid point and direction. Typed arrays, because a Fire tablet is slow.
+  var MOVES = null, COLS = W + 1, STATES = COLS * (H + 1) * 8;
+  function moves() {
+    if (MOVES) return MOVES;
+    MOVES = D.map(function (_, h) {
+      return [['short', 1], ['bend', -1], ['bend', 1]].map(function (m, i) {
+        var g = build({ k: m[0], x: 0, y: 0, h: h, side: m[1] }), q = g.paths[0], e = g.ends[1];
+        return { k: m[0], side: m[1], dx: e.x, dy: e.y, h: e.h, cost: q.len + (i ? 0.35 : 0),
+          pts: q.pts.filter(function (_, j) { return j % 2 === 0; }) };
+      });
+    });
+    return MOVES;
+  }
+  function solve(A, B, pieces) {
+    var BW = W * 2 + 6, busy = new Uint8Array(BW * (H * 2 + 6)), tries, path;
+    function cell(x, y) { return (Math.round(y * 2) + 2) * BW + Math.round(x * 2) + 2; }
+    function mark(pts, w) {
+      pts.forEach(function (a) {
+        var c = cell(a[0], a[1]);
+        for (var i = -1; i <= 1; i++) for (var j = -1; j <= 1; j++) if (busy[c + i + j * BW] < w) busy[c + i + j * BW] = w;
+      });
+    }
+    function id(x, y, h) { return (y * COLS + x) * 8 + h; }
+    pieces.forEach(function (p) { geo(p).paths.forEach(function (q) { mark(q.pts, 1); }); });
+    for (tries = 0; tries < 4; tries++) {
+      path = search();
+      if (!path) return null;
+      var bad = path.filter(function (p) { return stacked(p, pieces.concat(path)); });
+      if (!bad.length) return path;
+      bad.forEach(function (p) { mark(geo(p).paths[0].pts, 3 + tries * 3); });
+    }
+    return null;
+
+    function search() {
+      var M = moves(), cost = new Float32Array(STATES).fill(1e9), from = new Int32Array(STATES).fill(-1), via = new Uint8Array(STATES),
+        done = new Uint8Array(STATES), hc = [], hs = [], goal = id(B.x, B.y, mod8(B.h + 4)), start = id(A.x, A.y, A.h);
+      function swap(i, j) { var t = hc[i]; hc[i] = hc[j]; hc[j] = t; t = hs[i]; hs[i] = hs[j]; hs[j] = t; }
+      function push(c, s) {
+        var i = hc.push(c) - 1, q;
+        hs.push(s);
+        while (i && hc[q = (i - 1) >> 1] > hc[i]) { swap(i, q); i = q; }
+      }
+      function pop() {
+        var s = hs[0], i = 0, m, l, n = hc.length - 1;
+        swap(0, n); hc.pop(); hs.pop();
+        for (;;) {
+          l = 2 * i + 1; m = i;
+          if (l < n && hc[l] < hc[m]) m = l;
+          if (l + 1 < n && hc[l + 1] < hc[m]) m = l + 1;
+          if (m === i) return s;
+          swap(i, m); i = m;
+        }
+      }
+      cost[start] = 0; push(0, start);
+      while (hc.length) {
+        var s = pop();
+        if (done[s]) continue;
+        done[s] = 1;
+        if (s === goal && s !== start) return merge(trace(s));
+        var h = s & 7, xy = s >> 3, x = xy % COLS, y = (xy - x) / COLS;
+        for (var i = 0; i < 3; i++) {
+          var m = M[h][i], nx = x + m.dx, ny = y + m.dy;
+          if (nx < 1 || ny < 1 || nx > W - 1 || ny > H - 1) continue;
+          var e = id(nx, ny, m.h), c = cost[s] + m.cost;
+          if (done[e] || c >= cost[e]) continue;
+          for (var j = 0; j < m.pts.length; j++) {
+            var px = x + m.pts[j][0], py = y + m.pts[j][1];
+            if (Math.abs(px - A.x) + Math.abs(py - A.y) < 1.1 || Math.abs(px - B.x) + Math.abs(py - B.y) < 1.1) continue;
+            c += busy[cell(px, py)];
+          }
+          if (c < cost[e]) { cost[e] = c; from[e] = s; via[e] = i; push(c, e); }
+        }
+      }
+      return null;
+      function trace(s) {
+        var out = [];
+        while (s !== start) {
+          var f = from[s], xy = f >> 3, m = M[f & 7][via[s]];
+          out.unshift({ k: m.k, x: xy % COLS, y: Math.floor(xy / COLS), h: f & 7, side: m.side });
+          s = f;
+        }
+        return out;
+      }
+    }
+  }
+  // Swap runs of tiny pieces for the full-size ones in the box.
+  function merge(list) {
+    var out = [], i = 0;
+    while (i < list.length) {
+      var p = list[i], n = 1;
+      while (i + n < list.length && list[i + n].k === p.k && (p.k === 'short' || list[i + n].side === p.side)) n++;
+      if (p.k === 'bend') {
+        if (n >= 2) { out.push({ k: 'curve', x: p.x, y: p.y, h: p.h, side: p.side }); i += 2; } else { out.push(p); i++; }
+      } else if (p.h % 2) {
+        if (n >= 2) { out.push({ k: 'straight', x: p.x, y: p.y, h: p.h, side: 1 }); i += 2; } else { out.push(p); i++; }
+      } else if (n >= 2) {
+        var q = { k: 'straight', x: p.x, y: p.y, h: p.h, side: 1 }, m = Math.min(3, n);
+        if (m === 2) q.len = 2;
+        out.push(q); i += m;
+      } else { out.push(p); i++; }
+    }
+    return out;
+  }
+  // Lay a list like "straight", "curve+", "bend-" one after another.
+  function lay(x, y, h, list) {
+    var end = { x: x, y: y, h: h };
+    return list.map(function (s) {
+      var side = s.slice(-1) === '-' ? -1 : 1, p = attach(s.replace(/[+-]$/, ''), end, side, 0);
+      end = ends(p)[1];
+      return p;
+    });
+  }
+
+  // ---- trains -------------------------------------------------------------
+  // A train is a stretch [tail, head] of a list of path segments. It can grow at either end,
+  // so driving backwards works just like driving forwards.
+  function segLen(net, s) { return geo(net.get(s.id)).paths[s.b].len; }
+  function network(pieces) {
+    return { idx: index(pieces), map: new Map(pieces.map(function (p) { return [p.id, p]; })), get: function (id) { return this.map.get(id); } };
+  }
+  function chosen(p) { return KINDS[p.k].shape === 'W' ? (p.sw || 0) : 0; }
+  function nextSeg(net, s) {
+    var m = mate(net.idx, net.get(s.id), s.r ? 0 : s.b + 1);
+    return m && (m.i === 0 ? { id: m.p.id, b: chosen(m.p), r: false } : { id: m.p.id, b: m.i - 1, r: true });
+  }
+  function prevSeg(net, s) {
+    var m = mate(net.idx, net.get(s.id), s.r ? s.b + 1 : 0);
+    return m && (m.i === 0 ? { id: m.p.id, b: chosen(m.p), r: true } : { id: m.p.id, b: m.i - 1, r: false });
+  }
+  function total(net, t) { return t.segs.reduce(function (a, s) { return a + segLen(net, s); }, 0); }
+  // Seat a train of length L with its front at `s` along a piece. It is cut short if the track is.
+  function seat(net, t, id, b, r, s, L) {
+    t.segs = [{ id: id, b: b, r: r }];
+    t.head = r ? segLen(net, t.segs[0]) - s : s;
+    t.tail = t.head - L;
+    var n, all;
+    while (t.tail < 0 && (n = prevSeg(net, t.segs[0]))) { t.segs.unshift(n); var l = segLen(net, n); t.head += l; t.tail += l; }
+    if (t.tail < 0) { t.head -= t.tail; t.tail = 0; }
+    all = total(net, t);
+    while (t.head > all && (n = nextSeg(net, t.segs[t.segs.length - 1]))) { t.segs.push(n); all += segLen(net, n); }
+    if (t.head > all) t.head = all;
+    return t;
+  }
+  function valid(net, t) {
+    return t.segs.every(function (s, i) {
+      var p = net.get(s.id);
+      if (!p || !geo(p).paths[s.b]) return false;
+      if (!i) return true;
+      var a = t.segs[i - 1], m = net.get(a.id) && mate(net.idx, net.get(a.id), a.r ? 0 : a.b + 1);
+      return !!m && m.p.id === s.id && m.i === (s.r ? s.b + 1 : 0);
+    }) && total(net, t) >= t.head - 1e-6;
+  }
+  // Move by ds (negative is backwards). Returns false when the end of the track stops it.
+  function advance(net, t, ds) {
+    var n, l, all;
+    t.head += ds; t.tail += ds;
+    if (ds > 0) {
+      all = total(net, t);
+      while (t.head > all) {
+        n = nextSeg(net, t.segs[t.segs.length - 1]);
+        if (!n) { t.tail -= t.head - all; t.head = all; return false; }
+        t.segs.push(n); all += segLen(net, n);
+      }
+      while (t.segs.length > 1 && t.tail > (l = segLen(net, t.segs[0]))) { t.segs.shift(); t.head -= l; t.tail -= l; }
+    } else {
+      while (t.tail < 0) {
+        n = prevSeg(net, t.segs[0]);
+        if (!n) { t.head -= t.tail; t.tail = 0; return false; }
+        t.segs.unshift(n); l = segLen(net, n); t.head += l; t.tail += l;
+      }
+      all = total(net, t);
+      while (t.segs.length > 1 && all - (l = segLen(net, t.segs[t.segs.length - 1])) > t.head) { t.segs.pop(); all -= l; }
+    }
+    return true;
+  }
+  // Where is the point s along the train's segments? [x, y, angle, segment, distance along the piece]
+  function locate(net, t, s) {
+    for (var i = 0; i < t.segs.length; i++) {
+      var g = t.segs[i], l = segLen(net, g);
+      if (s <= l || i === t.segs.length - 1) {
+        var d = g.r ? l - s : s, p = at(geo(net.get(g.id)).paths[g.b], d);
+        return [p[0], p[1], g.r ? p[2] + Math.PI : p[2], g, d];
+      }
+      s -= l;
+    }
+  }
+  function nearest(pieces, x, y) {
+    var best = null, bd = 1e9;
+    pieces.forEach(function (p) {
+      geo(p).paths.forEach(function (q, b) {
+        q.pts.forEach(function (a, i) {
+          var d = Math.hypot(a[0] - x, a[1] - y);
+          if (d < bd) { bd = d; best = { p: p, b: b, s: q.cum[i], d: d, a: a[2] }; }
+        });
+      });
+    });
+    return best;
+  }
+
+  var api = { D: D, W: W, H: H, KINDS: KINDS, mod8: mod8, geo: geo, ends: ends, centre: centre, at: at, index: index, mate: mate,
+    openEnds: openEnds, inside: inside, overlaps: overlaps, stacked: stacked, fits: fits, attach: attach, options: options, gapAhead: gapAhead, snap: snap,
+    solve: solve, lay: lay, network: network, seat: seat, valid: valid, advance: advance, locate: locate, nearest: nearest };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Track = api;
+})(this);

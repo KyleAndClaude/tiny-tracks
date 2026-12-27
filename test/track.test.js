@@ -1,0 +1,92 @@
+// Run with: node --test "test/*.test.js"
+const test = require('node:test'), assert = require('node:assert');
+const T = require('../assets/track.js');
+let id = 0;
+const ids = l => (l.forEach(p => { if (!p.id) p.id = ++id; }), l);
+const oval = () => ids(T.lay(15, 6, 0, ['straight', 'curve+', 'curve+', 'straight', 'curve+', 'curve+']));
+
+test('loops close exactly, starting in any direction', () => {
+  for (let h = 0; h < 8; h++) for (const s of ['+', '-']) {
+    assert.equal(T.openEnds(T.lay(22, 15, h, Array(4).fill('curve' + s))).length, 0);
+    assert.equal(T.openEnds(T.lay(22, 15, h, Array(8).fill('bend' + s))).length, 0);
+  }
+  assert.equal(T.openEnds(oval()).length, 0);
+});
+
+test('a held piece snaps to an open end, and the finger picks which way a curve turns', () => {
+  const t = T.lay(15, 15, 0, ['straight']);
+  assert.equal(T.snap('curve', 20.2, 16.2, t).side, 1);
+  assert.equal(T.snap('curve', 20.2, 13.8, t).side, -1);
+  assert.equal(T.snap('curve', 30, 25, t), null);
+  for (const k of Object.keys(T.KINDS)) {
+    const p = T.snap(k, 19.6, 15, t);
+    assert.ok(p, k);
+    assert.equal(T.openEnds(t.concat(p)).length, k === 'switch' ? 3 : 2, k);
+  }
+});
+
+test('a straight shrinks to fit a small gap', () => {
+  const a = T.lay(10, 10, 0, ['straight']).concat(T.lay(15, 10, 0, ['straight']));
+  const p = T.snap('straight', 14, 10, a);
+  assert.equal(p.len, 2);
+  assert.equal(T.openEnds(a.concat(p)).length, 2);
+});
+
+test('pieces cannot be stacked, but tracks can cross', () => {
+  const a = T.lay(10, 10, 0, ['straight', 'straight', 'straight']);
+  assert.ok(T.overlaps(T.lay(11, 10, 0, ['straight'])[0], a));
+  assert.ok(T.stacked(T.lay(10, 10, 0, ['straight'])[0], T.lay(11, 10, 0, ['short'])), 'a long piece cannot hide a short one');
+  assert.ok(!T.stacked(T.lay(14, 8, 2, ['straight'])[0], a));
+});
+
+test('the helper can finish any track with two open ends', () => {
+  const kinds = ['straight', 'curve+', 'curve-', 'bend+', 'bend-', 'short', 'tunnel', 'station'];
+  let seed = 7, done = 0, tried = 0;
+  const rnd = n => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296 * n | 0;
+  for (let run = 0; run < 150; run++) {
+    let t = [], end = { x: 12 + rnd(20), y: 8 + rnd(14), h: rnd(8) };
+    for (let i = 0; i < 2 + rnd(9); i++) {
+      const s = kinds[rnd(kinds.length)], p = T.attach(s.replace(/[+-]/, ''), end, s.endsWith('-') ? -1 : 1, 0);
+      if (!T.fits(p, t)) continue;
+      t.push(p); end = T.ends(p)[1];
+    }
+    const o = T.openEnds(t);
+    if (o.length !== 2) continue;
+    tried++;
+    const add = T.solve(o[0], o[1], t) || T.solve(o[1], o[0], t);
+    if (add) { assert.equal(T.openEnds(t.concat(add)).length, 0); done++; }
+  }
+  console.log('finished', done, 'of', tried);
+  assert.ok(tried > 100 && done === tried);
+});
+
+test('a train keeps its length and never jumps, forwards or backwards', () => {
+  const t = oval(), sw = T.attach('switch', T.ends(t[0])[1], 1, 0);
+  // Put points in the loop: straight through carries on to a dead end.
+  const track = ids(T.lay(10, 6, 0, ['straight', 'switch-', 'straight', 'curve+', 'curve+', 'station']));
+  track[1].sw = 0;
+  for (const pieces of [t, track]) {
+    const net = T.network(pieces), tr = T.seat(net, {}, pieces[0].id, 0, false, 1, 6);
+    let dir = 1, turns = 0, prev = null;
+    assert.ok(Math.abs(tr.head - tr.tail - 6) < 1e-6);
+    for (let i = 0; i < 6000; i++) {
+      if (!T.advance(net, tr, 0.05 * dir)) { dir = -dir; turns++; if (track[1]) track[1].sw ^= 1; }
+      assert.ok(Math.abs(tr.head - tr.tail - 6) < 1e-6);
+      assert.ok(T.valid(net, tr));
+      const now = T.locate(net, tr, tr.head - 3);
+      if (prev) assert.ok(Math.hypot(now[0] - prev[0], now[1] - prev[1]) < 0.08);
+      prev = now;
+      if (pieces === t && i === 3000) dir = -1;
+    }
+    assert.equal(turns > 0, pieces === track);
+    assert.ok(tr.segs.length < 12);
+  }
+  assert.ok(sw);
+});
+
+test('a train on a very short track is cut to fit, and a lifted piece unseats it', () => {
+  const p = ids(T.lay(10, 10, 0, ['straight', 'straight'])), net = T.network(p);
+  const tr = T.seat(net, {}, p[0].id, 0, false, 1, 20);
+  assert.equal(tr.head - tr.tail, 6);
+  assert.ok(!T.valid(T.network([p[0]]), tr));
+});
