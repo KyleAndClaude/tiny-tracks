@@ -20,7 +20,32 @@
   <div id="settings"><div id="setBox" role="dialog" aria-label="Settings">
     <h2>Settings</h2>
     <button id="zoomSet" role="switch" aria-checked="true"><span><b>Pinch to zoom</b><small>Two fingers make the map bigger or smaller</small></span><i></i></button>
+    <button id="supRow" class="row" style="display:none"></button>
     <button id="setDone">Done</button>
+  </div></div>
+  <div id="support"><div id="supBox" role="dialog" aria-label="Support Tiny Tracks">
+    <section class="gate">
+      <h2>For grown-ups</h2>
+      <p>Answer this to carry on.</p>
+      <div id="supAsk"><span id="supSum"></span><output id="supGot"></output></div>
+      <div id="supKeys"><button data-d="1">1</button><button data-d="2">2</button><button data-d="3">3</button><button data-d="4">4</button><button data-d="5">5</button><button data-d="6">6</button><button data-d="7">7</button><button data-d="8">8</button><button data-d="9">9</button><button data-d="0">0</button></div>
+      <button id="supNo" class="quiet">Cancel</button>
+    </section>
+    <canvas id="supShow"></canvas>
+    <section class="offer">
+      <h2>Support Tiny Tracks</h2>
+      <p>Get gold and silver paint for any engine or wagon. The rest of the game stays free.</p>
+      <button id="supBuy" class="main"></button>
+      <p class="pretend">Trial version: this is pretend. No money is taken.</p>
+      <button id="supNot" class="quiet">Not now</button>
+    </section>
+    <section class="thanks">
+      <h2>Thank you!</h2>
+      <p>Gold and silver are with the other paints in the workshop.</p>
+      <button id="supDone" class="main">Done</button>
+      <p class="pretend">Trial version: that was pretend. No money was taken.</p>
+      <button id="supReset" class="quiet">Lock the paints again</button>
+    </section>
   </div></div>
   <div id="help"><div id="helpBox" role="dialog" aria-label="How to play">
     <h2>How to play</h2>
@@ -73,6 +98,7 @@
 <script src="art.js"></script>
 <script src="lands.js"></script>
 <script src="sound.js"></script>
+<script src="shop.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

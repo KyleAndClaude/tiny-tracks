@@ -19,8 +19,14 @@
   function poly(c, pts, f) { c.beginPath(); pts.forEach(function (p, i) { c[i ? 'lineTo' : 'moveTo'](p[0], p[1]); }); c.closePath(); c.fillStyle = f; c.fill(); }
   function stroke(c, pts, w, col) { c.beginPath(); pts.forEach(function (p, i) { c[i ? 'lineTo' : 'moveTo'](p[0], p[1]); }); c.lineWidth = w; c.strokeStyle = col; c.stroke(); }
   // Rounded shading, light from above: `v` vertical for side views, across the body for top views.
+  // Shiny paints: bands of light and dark, like polished metal.
+  var METALS = {
+    '#e2b02a': [[0, '#d79a12'], [0.16, '#fff0a8'], [0.3, '#f6cf4a'], [0.52, '#cf9210'], [0.62, '#a86f06'], [0.76, '#f3c73c'], [1, '#8f5c04']],
+    '#bcc7d4': [[0, '#9fadbd'], [0.16, '#ffffff'], [0.3, '#dbe3ec'], [0.52, '#93a1b2'], [0.62, '#74828f'], [0.76, '#e3eaf1'], [1, '#66727f']]
+  };
   function tube(c, y0, y1, col) {
     var g = c.createLinearGradient(0, y0, 0, y1);
+    if (METALS[col]) { METALS[col].forEach(function (m) { g.addColorStop(m[0], m[1]); }); return g; }
     g.addColorStop(0, shade(col, 0.12)); g.addColorStop(0.22, shade(col, 0.42)); g.addColorStop(0.5, col); g.addColorStop(1, shade(col, -0.32));
     return g;
   }
@@ -170,7 +176,17 @@
     dot(c, r - 29, 0, 14, BROWN); dot(c, r - 29, 0, 8, '#0c0d10'); box(c, l - 2, -35, 58, 70, 8, tube(c, -40, 40, BROWN)); box(c, l + 10, -4, 34, 8, 3, col);
   };
   // Side view. Rails at y = 0, facing right, centred on x = 0.
+  // A shiny vehicle is drawn on a spare canvas first, so that the gleam sliding along it stays inside its outline.
+  var spare = null;
   function side(c, t, col, turn) {
+    if (!METALS[col]) { body(c, t, col, turn); return; }
+    var L = def(t).len, w = L + 60, h = 230, x = ((Date.now() / 1000) % 2.6) / 1.1 * (L + 160) - L / 2 - 80, g;
+    if (!spare) { spare = document.createElement('canvas'); spare.width = 640; spare.height = 460; }
+    g = spare.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 640, 460); g.setTransform(2, 0, 0, 2, w, 400); body(g, t, col, turn);
+    if (x < L / 2 + 80) { g.globalCompositeOperation = 'source-atop'; [[0, 26, 0.62], [36, 9, 0.45]].forEach(function (b) { poly(g, [[x + b[0], 30], [x + b[0] + b[1], 30], [x + b[0] + b[1] + 60, -200], [x + b[0] + 60, -200]], 'rgba(255,255,255,' + b[2] + ')'); }); g.globalCompositeOperation = 'source-over'; }
+    c.drawImage(spare, 0, 0, w * 2, 460, -w / 2, -200, w, h);
+  }
+  function body(c, t, col, turn) {
     var d = def(t), L = d.len, l = -L / 2, r = L / 2, dark = '#30343f', i;
     turn = turn || 0;
     if (ENGINES[t]) {
@@ -751,5 +767,7 @@
     c.restore();
   }
   root.Art = { shade: shade, rr: rr, box: box, dot: dot, poly: poly, stroke: stroke, ENGINES: ENGINES, WAGONS: WAGONS, PAINTS: PAINTS, def: def, side: side, top: top,
-    shadow: shadow, legs: legs, face: face, person: person, glass: glass, logo: logo, steam: steam, name: name(), track: track, overpass: overpass, joints: joints, points: points, slider: slider, knob: knob, dial: dial, wayOut: wayOut, PORT: PORT, BESIDE: BESIDE, under: under, over: over, deck: deck, crate: crate, boom: boom, leaves: leaves, skiff: skiff, raise: raise, PEOPLE: PEOPLE, STANDS: STANDS, stand: stand, standAt: standAt, ITEMS: ITEMS, THEMES: THEMES, wet: wet, terrain: terrain, icon: icon };
+    shadow: shadow, legs: legs, face: face, person: person, glass: glass,
+    twinkle: function (c, x, y, r) { c.beginPath(); for (var i = 0; i < 8; i++) { var a = i * Math.PI / 4, q = i % 2 ? r * 0.28 : r; c.lineTo(x + Math.sin(a) * q, y - Math.cos(a) * q); } c.closePath(); c.fillStyle = '#fff'; c.fill(); }, // a twinkle
+    METALS: METALS, logo: logo, steam: steam, name: name(), track: track, overpass: overpass, joints: joints, points: points, slider: slider, knob: knob, dial: dial, wayOut: wayOut, PORT: PORT, BESIDE: BESIDE, under: under, over: over, deck: deck, crate: crate, boom: boom, leaves: leaves, skiff: skiff, raise: raise, PEOPLE: PEOPLE, STANDS: STANDS, stand: stand, standAt: standAt, ITEMS: ITEMS, THEMES: THEMES, wet: wet, terrain: terrain, icon: icon };
 })(this);

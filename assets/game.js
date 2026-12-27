@@ -590,7 +590,12 @@
     t.pos.forEach(function (a, i) { if (t.lev[i] === lev) car(t.cars[i], a, (a[3] || 1) * (i || !t.hop ? 1 : 1 + 0.12 * Math.sin(t.hop * 12))); });
     if (t.cargo && t.cars.length > 1 && t.lev[cargoCar(t)] === lev) { var q = t.pos[cargoCar(t)]; c.save(); c.translate(q[0], q[1]); c.rotate(q[2]); c.scale(0.01 * (q[3] || 1), 0.01 * (q[3] || 1)); A.crate(c, 0, 0, 40, t.cargo); c.restore(); } if (t.hop && t.lev[0] === lev) t.hop = Math.max(0, t.hop - 0.02);
   }
-  function car(v, a, k) { c.save(); c.translate(a[0], a[1]); c.rotate(a[2]); c.scale(k, k); stamp(sprite('top' + v.t + v.c, 240, 100, 50, function (g) { A.top(g, v.t, v.c); })); c.restore(); }
+  function car(v, a, k) { c.save(); c.translate(a[0], a[1]); c.rotate(a[2]); c.scale(k, k); stamp(sprite('top' + v.t + v.c, 240, 100, 50, function (g) { A.top(g, v.t, v.c); }));
+    if (A.METALS[v.c]) { // a gleam runs along shiny paint: the same shape in white, seen through a narrow moving slot
+      var l = A.def(v.t).len / 200 + 0.3, x = (time % 2.4) / 0.9 * 2 * l - l;
+      if (x < l) { c.beginPath(); c.moveTo(x - 0.12, 0.5); c.lineTo(x + 0.14, 0.5); c.lineTo(x + 0.34, -0.5); c.lineTo(x + 0.08, -0.5); c.closePath(); c.clip(); stamp(sprite('gleam' + v.t, 240, 100, 50, function (g) { A.top(g, v.t, v.c); g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#fff'; g.fillRect(-120, -50, 240, 100); g.globalCompositeOperation = 'destination-in'; g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(-120, -50, 240, 100); })); }
+    }
+    c.restore(); }
   function drawHeld(f) {
     if (f.x > viewW()) return;
     var x = wx(f.x), y = wy(f.y) - 0.7;
@@ -648,7 +653,11 @@
       if (f.kind === 'paint') blobOf(c, f.x, f.y, 30 * u, f.k); else { var v = f.car || { t: f.k, c: A.def(f.k).col }; c.save(); c.translate(f.x, f.y + 30 * u); c.scale(L.k * 1.1, L.k * 1.1); A.side(c, v.t, v.c, 0); c.restore(); }
     });
   }
-  function blobOf(g, x, y, r, col) { A.dot(g, x, y, r, col); A.dot(g, x + r * 0.75, y + r * 0.6, r * 0.42, col); A.dot(g, x - r * 0.85, y - r * 0.5, r * 0.36, col); A.dot(g, x - r * 0.3, y - r * 0.35, r * 0.24, 'rgba(255,255,255,.65)'); }
+  function blobOf(g, x, y, r, col) {
+    if (A.METALS[col]) { var m = g.createLinearGradient(x, y - r, x, y + r); A.METALS[col].forEach(function (s) { m.addColorStop(s[0], s[1]); }); blob(g, x, y, r, m); A.twinkle(g, x + r * 0.55, y - r * 0.72, r * 0.42); return; }
+    blob(g, x, y, r, col);
+  }
+  function blob(g, x, y, r, col) { A.dot(g, x, y, r, col); A.dot(g, x + r * 0.75, y + r * 0.6, r * 0.42, col); A.dot(g, x - r * 0.85, y - r * 0.5, r * 0.36, col); A.dot(g, x - r * 0.3, y - r * 0.35, r * 0.24, 'rgba(255,255,255,.65)'); }
   function shedBadge(n) { var w = W - TRAY * R, step = Math.min(7 * R, (w - R) / S.slots.length), r = Math.min(2.9 * R, step * 0.44); return { x: w / 2 + (n - (S.slots.length - 1) / 2) * step, y: H - 3.7 * R, r: r }; }
   function held() { var h = null; fingers.forEach(function (f) { if (f.lifted) h = f; }); return h; }
   function shedAt(x, y) { var L = shedLayout(), n = -1; if (y > L.y - 170 * L.k && y < L.y + 20) L.v.forEach(function (v, i) { if (Math.abs(x - v.x) < v.w / 2 + 6) n = i; }); return n; }
@@ -695,9 +704,10 @@
     else A.icon(g, cv.width, k, '', theme);
     return cv;
   }
+  function shiny() { return Shop.mode === 'all' || (Shop.mode === 'trial' && !!S.paints); }
   function tray() {
     if (screen === 'home') return;
-    var set = TRAYS[screen].map(function (s) { var l = s.all || A.TOYS[theme][s.toys]; return { pic: s.pic || l[0], col: s.col, all: l }; }), tabs = $('tabs'), cells = $('cells'); if (tab >= set.length) tab = 0;
+    var set = TRAYS[screen].map(function (s) { var l = s.all || A.TOYS[theme][s.toys]; if (s.pic === 'paint' && shiny()) l = l.concat(Shop.paints); return { pic: s.pic || l[0], col: s.col, all: l }; }), tabs = $('tabs'), cells = $('cells'); if (tab >= set.length) tab = 0;
     tabs.innerHTML = cells.innerHTML = '';
     set.forEach(function (s, i) {
       var b = document.createElement('button'); b.className = 'tab' + (i === tab ? ' on' : ''); b.style.background = s.col; b.setAttribute('aria-label', s.pic); b.dataset.tab = i; b.appendChild(pic(s.pic, 3.5, 3.5));
@@ -878,7 +888,10 @@
   press('toot', function () { chosenTrain.hop = 1; toot(chosenTrain); });
   press('slow', function () { S.speed = (S.speed + 1) % 3; Sound.play('tap'); driveIcons(); save(); });
   press('sound', function () { S.sound = !S.sound; Sound.set(S.sound); Sound.play('tap'); soundIcon(); saveNow(); });
-  function settings(open) { $('settings').className = open ? 'open' : ''; $('zoomSet').setAttribute('aria-checked', S.zoom !== false); }
+  function settings(open) {
+    $('settings').className = open ? 'open' : ''; $('supRow').style.display = Shop.mode === 'trial' ? '' : 'none';
+    $('supRow').innerHTML = S.paints ? '<span><b>Thank you!</b><small>Gold and silver paint are unlocked</small></span><em></em>' : '<span><b>Support Tiny Tracks</b><small>Get gold and silver paint for the trains</small></span><em></em>';
+    $('zoomSet').setAttribute('aria-checked', S.zoom !== false); }
   function howTo(open) {
     $('help').className = open ? 'open' : ''; if (!open) return;
     $('helpZoom').style.display = S.zoom === false ? 'none' : '';
@@ -893,6 +906,38 @@
   press('setDone', function () { Sound.play('tap'); settings(false); });
   press('zoomSet', function () { S.zoom = S.zoom === false; Sound.play('tap'); settings(true); saveNow(); });
   $('settings').addEventListener('pointerdown', function (e) { e.preventDefault(); if (e.target === $('settings')) settings(false); }); // a tap outside closes it
+  // ---- supporting the game (trial builds only; see shop.js). A sum keeps children out, then the offer, then thanks. ----
+  var sum = null, supTimer = 0, paying = false;
+  function support(page) { // 'gate', 'offer', 'thanks' or nothing to close
+    $('support').className = page ? 'open ' + page : ''; clearInterval(supTimer);
+    if (page === 'gate') ask();
+    if (page === 'offer' || page === 'thanks') { shine(); supTimer = setInterval(shine, 50); }
+    $('supBuy').innerHTML = paying ? 'One moment&hellip;' : 'Support for ' + Shop.price; $('supBuy').disabled = paying;
+  }
+  function ask() {
+    var a = 6 + Math.floor(Math.random() * 4), b = 3 + Math.floor(Math.random() * 7); sum = { is: String(a * b), got: '' }; $('supSum').innerHTML = a + ' &times; ' + b + ' ='; $('supGot').textContent = '';
+  }
+  function digit(d) {
+    if (sum.got.length > 1) return; sum.got += d; $('supGot').textContent = sum.got; Sound.play('tap'); if (sum.got.length < 2) return; // every answer has two digits
+    if (sum.got === sum.is) setTimeout(function () { if ($('support').className === 'open gate') support('offer'); }, 200);
+    else { $('supGot').className = 'no'; setTimeout(function () { $('supGot').className = ''; ask(); }, 500); }
+  }
+  function shine() { // two shiny trains, gleaming
+    var cv = $('supShow'), d = Math.min(2, window.devicePixelRatio || 1), w = Math.round(28 * R * d), h = Math.round(8.4 * R * d), g = cv.getContext('2d'), z = w / 470; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } else g.clearRect(0, 0, w, h);
+    [['steam', 0.25], ['comet', 0.75]].forEach(function (e, i) { g.save(); g.translate(w * e[1], h * 0.95); g.scale(z, z); A.side(g, e[0], Shop.paints[i], 0); g.restore(); });
+  }
+  press('supRow', function () { Sound.play('tap'); settings(false); support(S.paints ? 'thanks' : 'gate'); });
+  $('supKeys').addEventListener('pointerdown', function (e) { e.preventDefault(); if (e.target.dataset.d) digit(e.target.dataset.d); });
+  press('supBuy', function () {
+    if (paying || S.paints) return; paying = true; Sound.play('tap'); support('offer');
+    Shop.buy(function () { paying = false; S.paints = true; saveNow(); Sound.play('cheer'); if ($('support').className) support('thanks'); });
+  });
+  press('supReset', function () { // trial only: back to how it was before paying, so it can be tried again
+    S.paints = false; S.slots.forEach(function (s) { s.forEach(function (v) { if (A.METALS[v.c]) v.c = A.def(v.t).col; }); }); saveNow(); cards(); Sound.play('poof'); support('');
+  });
+  ['supNo', 'supNot', 'supDone'].forEach(function (id) { press(id, function () { Sound.play('tap'); support(''); }); });
+  $('support').addEventListener('pointerdown', function (e) { e.preventDefault(); if (e.target === $('support')) support(''); });
+  if (Shop.mode === 'trial') $('copy').innerHTML += ' &middot; Trial version';
   var clearTimer = 0; // clearing takes a long press, so it cannot happen by accident
   press('clear', function () { $('clear').classList.add('held'); clearTimer = setTimeout(function () { $('clear').classList.remove('held'); clearTimer = 0; if (!world.p.length && !world.i.length) return; remember(); world.p.concat(world.i).forEach(function (o) { puffs(o.x, o.y); }); world.p = []; world.i = []; trains = []; Sound.play('poof'); changed(); }, 1250); });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (n) { $('clear').addEventListener(n, function () { clearTimeout(clearTimer); $('clear').classList.remove('held'); }); });
@@ -975,7 +1020,7 @@
   window.addEventListener('resize', resize);
   window.addEventListener('pagehide', saveNow);
   // The Android back gesture steps back a screen. On the home screen it does nothing, so little hands stay in the game.
-  window.onBack = function () { if ($('settings').className) settings(false); else if ($('help').className) howTo(false); else if (screen === 'shed') leaveShed(false); else if (playing) setPlay(false); else if (screen === 'world') goHome(); };
+  window.onBack = function () { if ($('settings').className) settings(false); else if ($('support').className) support(''); else if ($('help').className) howTo(false); else if (screen === 'shed') leaveShed(false); else if (playing) setPlay(false); else if (screen === 'world') goHome(); };
   window.onSleep = function (s) { if (s) saveNow(); Sound.sleep(s); };
   window.tiny = { fresh: fresh, step: function () { trains.forEach(function (t) { runTrain(t, 1 / 40); }); machines(1 / 40); }, knob: function (id) { var q = knobAt(network().get(id)); return [sx(q[0]), sy(q[1])]; }, lift: function (id) { return liftBridge(network().get(id)); }, opened: function (id) { return opened(network().get(id)); }, state: function () { return { slots: S.slots, worlds: S.worlds, bridges: world ? bridges() : [], screen: screen, playing: playing, world: world, trains: trains, cam: cam, zoom: zoom, sx: sx, sy: sy, open: world ? T.openEnds(world.p).length : 0 }; } };
   Sound.set(S.sound); soundIcon(); resize(); requestAnimationFrame(frame);

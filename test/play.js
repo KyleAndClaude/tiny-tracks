@@ -225,6 +225,24 @@ const url = 'file://' + path.resolve(__dirname, '../assets/index.html'), shots =
       assert.equal((await t.state()).items, before + toys.flat().length); await t.tap('#big'); await t.wait(2500); await t.pic('toys-' + land);
       await t.tap('#goHome'); await t.wait(300); await t.pic('home-' + land);
     })),
+    run('the normal game has no shop and no shiny paint', HD8, async t => {
+      await t.tap('#cog'); assert.equal(await t.p.evaluate(() => document.querySelector('#supRow').offsetHeight), 0); assert.equal(await t.p.textContent('#copy'), '\u00a9 Kyle Brown 2027'); await t.tap('#setDone');
+      await t.tap('.card'); await t.wait(300); await t.tap('[data-tab="5"]'); await t.tap('[data-k=shop]'); await t.wait(500); await t.tap('[data-tab="4"]'); assert.equal(await t.p.locator('.cell').count(), 8);
+    }),
+    ...[HD8, { width: 1024, height: 768 }].map(size => run(`trial: a grown-up unlocks gold and silver paint, ${size.width}x${size.height}`, size, async t => {
+      await t.p.addInitScript(() => { window.TINY_SHOP = 'trial'; }); await t.p.reload(); await t.wait(400);
+      const page = () => t.p.evaluate(() => document.querySelector('#support').className), paints = () => t.p.locator('.cell').count(), type = async n => { for (const d of String(n)) await t.tap(`#supKeys [data-d="${d}"]`); };
+      const sum = async () => (await t.p.textContent('#supSum')).match(/\d/g).reduce((a, b) => a * b), fits = async () => { const b = await t.p.locator('#supBox').boundingBox(); assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= size.width && b.y + b.height <= size.height); };
+      const workshop = async () => { await t.tap('.card'); await t.wait(300); await t.tap('[data-tab="5"]'); await t.tap('[data-k=shop]'); await t.wait(500); await t.tap('[data-tab="4"]'); }, home = async () => { await t.p.evaluate(() => { onBack(); onBack(); }); await t.wait(300); assert.equal((await t.state()).screen, 'home'); };
+      await workshop(); assert.equal(await paints(), 8, 'locked at first'); await home();
+      await t.tap('#cog'); await t.tap('#supRow'); assert.equal(await page(), 'open gate'); await fits(); await type(await sum() === 24 ? 25 : 24); await t.wait(700); assert.equal(await page(), 'open gate', 'a wrong answer stays put');
+      await type(await sum()); await t.wait(400); assert.equal(await page(), 'open offer'); await fits(); await t.pic(`offer${size.width}`); assert.ok(/pretend/.test(await t.p.textContent('.offer .pretend')));
+      await t.tap('#supNot'); assert.equal(await page(), ''); await workshop(); assert.equal(await paints(), 8, 'looking does not unlock it'); await home();
+      await t.tap('#cog'); await t.tap('#supRow'); await type(await sum()); await t.wait(400); await t.tap('#supBuy'); await t.tap('#supBuy'); await t.wait(1500); assert.equal(await page(), 'open thanks'); await fits(); await t.tap('#supDone');
+      await t.p.reload(); await t.wait(400); await workshop(); assert.equal(await paints(), 10, 'unlocked, and remembered'); await t.tap('.cell >> nth=8'); await t.wait(200);
+      const gold = () => t.p.evaluate(() => tiny.state().slots[0][0].c === Shop.paints[0]); assert.ok(await gold()); await home();
+      await t.tap('#cog'); await t.tap('#supRow'); assert.equal(await page(), 'open thanks', 'no second payment'); await t.tap('#supReset'); assert.ok(!await gold()); await workshop(); assert.equal(await paints(), 8, 'locked again');
+    })),
     run('passengers dress for the map', HD8, async t => {
       const n = await t.p.evaluate(() => ['meadow', 'snow', 'beach'].map(th => Art.PEOPLE.map((_, i) => { const c = document.createElement('canvas'); c.width = 90; c.height = 130; const g = c.getContext('2d'); g.translate(45, 108); Art.passenger(g, i, th); return c.toDataURL(); })));
       assert.equal(new Set(n.flat()).size, 24, 'eight people, each with three outfits');
