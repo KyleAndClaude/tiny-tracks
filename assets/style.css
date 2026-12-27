@@ -61,7 +61,7 @@ h1 { height: 10.200rem; margin-bottom: .9rem; color: transparent; font-size: 1re
 #cards { display: flex; justify-content: center; margin-bottom: 10.500rem; }
 .card { width: 16rem; height: 13.500rem; margin: 0 .9rem; border-radius: 2rem; overflow: hidden; border: .55rem solid #fff; box-shadow: 0 .5rem 0 rgba(0,0,0,.18); transition: transform .12s; background: #fff; }
 .card:active { transform: scale(.95); } .card canvas { width: 100%; height: 100%; border-radius: 1.400rem; }
-#medal { position: absolute; right: 1rem; bottom: 1rem; } #cog { position: absolute; right: 1rem; top: 1rem; } #ask { position: absolute; left: 1rem; top: 1rem; }
+#medal { position: absolute; right: 6.200rem; top: 1rem; } #cog { position: absolute; right: 1rem; top: 1rem; } #ask { position: absolute; left: 1rem; top: 1rem; }
 #settings, #help, #badges { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(20,45,75,.55); display: none; align-items: center; justify-content: center; }
 #settings.open, #help.open, #badges.open { display: flex; }
 #setBox, #helpBox, #badgeBox { width: 30rem; padding: 1.800rem; border-radius: 2rem; background: #fff; border: .5rem solid #ffc14d; text-align: center; color: #2b3442; box-shadow: 0 .6rem 0 rgba(0,0,0,.2); }

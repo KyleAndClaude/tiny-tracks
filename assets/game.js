@@ -965,8 +965,8 @@
     });
   }
   var logo = null;
-  function drawName() { // fits the space kept for it above the three cards
-    var N = A.name, h = R * 10.2, z = Math.min(h / (N.top + N.foot), W * 0.86 / N.w), y = $('home').querySelector('h1').getBoundingClientRect().top + h - N.foot * z, x = (W - N.w * z) / 2, k = z * px;
+  function drawName() { // fits the space kept for it above the three cards, clear of the two buttons in the corner
+    var N = A.name, h = R * 10.2, z = Math.min(h / (N.top + N.foot), (W - 23.2 * R) / N.w), y = $('home').querySelector('h1').getBoundingClientRect().top + h - N.foot * z, x = (W - N.w * z) / 2, k = z * px;
     if (!logo || logo.k !== k) { logo = document.createElement('canvas'); logo.k = k; logo.width = Math.ceil((N.w + 0.6) * k); logo.height = Math.ceil((N.top + N.foot + 0.6) * k); var g = logo.getContext('2d'); g.setTransform(k, 0, 0, k, 0, N.top * k); A.logo(g); }
     c.save(); c.translate(x, y); c.scale(z, z); A.steam(c, time); c.drawImage(logo, 0, -N.top, logo.width / k, logo.height / k); c.restore();
   }
