@@ -40,6 +40,7 @@ button:focus-visible { outline: .25rem solid #fff; }
 .cell { background: rgba(255,255,255,.86); border-radius: 1.100rem; display: flex; align-items: center; justify-content: center; box-shadow: 0 .22rem 0 rgba(0,0,0,.16); min-height: 0; min-width: 0; overflow: hidden; }
 .cell canvas { width: 5.200rem; height: 5.200rem; pointer-events: none; }
 .cell.wide { grid-column: 1 / 3; } .cell.wide canvas { width: 10.500rem; height: 5.600rem; }
+.cell.train canvas { width: 5.600rem; height: 6.400rem; }
 .cell.span { grid-column: 1 / 3; }
 .cell.shop { background: #2f8fe8; }
 #bin { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: rgba(214,58,48,.93); display: none; align-items: center; justify-content: center; pointer-events: none; }

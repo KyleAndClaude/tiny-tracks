@@ -15,7 +15,10 @@
       slots: [
         [{ t: 'steam', c: '#2fa84f' }, { t: 'coal', c: '#4a5568' }, { t: 'coach', c: '#e8443a' }, { t: 'zoo', c: '#2fa84f' }],
         [{ t: 'puffer', c: '#2f7fe0' }, { t: 'tanker', c: '#f59a1c' }, { t: 'gifts', c: '#9b5de5' }],
-        [{ t: 'express', c: '#e8443a' }, { t: 'coach', c: '#ffd02e' }, { t: 'icecream', c: '#ff7eb6' }]
+        [{ t: 'express', c: '#e8443a' }, { t: 'coach', c: '#ffd02e' }, { t: 'icecream', c: '#ff7eb6' }],
+        [{ t: 'comet', c: '#9b5de5' }, { t: 'tender', c: '#9b5de5' }, { t: 'double', c: '#e8443a' }, { t: 'coach', c: '#2f7fe0' }],
+        [{ t: 'saddle', c: '#ffd02e' }, { t: 'mixer', c: '#f59a1c' }, { t: 'logs', c: '#2fa84f' }],
+        [{ t: 'tram', c: '#2fc0cf' }]
       ],
       worlds: [
         scene([['tree', 14.5, 3.5], ['tree', 15.6, 4.3], ['apple', 37, 5], ['pine', 38.5, 15.5], ['pine', 39.8, 16.2], ['house', 40, 9], ['cow', 17, 12], ['flowers', 20, 15.6], ['barn', 4, 25], ['sheep', 7.5, 26], ['tree', 14, 25], ['boat', 24, 20], ['girl', 35.5, 12]]),
@@ -27,7 +30,7 @@
   var S = fresh();
   try {
     var old = JSON.parse(localStorage.getItem(KEY));
-    if (old && old.worlds && old.worlds.length === 3 && old.slots && old.slots.length === 3) S = old;
+    if (old && old.worlds && old.worlds.length === 3 && old.slots && old.slots.length >= 3) { old.slots = old.slots.concat(S.slots.slice(old.slots.length)); S = old; } // older saves had three trains
   } catch (e) { /* Nothing saved, or storage is off: start fresh. */ }
   function saveNow() { clearTimeout(saveTimer); saveTimer = 0; if (world) world.t = trains.map(freeze); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage is off */ } }
   function save() { if (!saveTimer) saveTimer = setTimeout(saveNow, 400); }
@@ -271,8 +274,9 @@
     for (var i = 0; i < kinds.length; i++) for (var j = 1; j < t.cars.length; j++) if (t.cars[j].t === kinds[i]) return j;
     return t.cars.length > 1 ? 1 : 0;
   }
-  function cargoCar(t) { return wagon(t, ['coal', 'gifts', 'logs', 'mixer', 'tanker', 'icecream']); }
-  function lineUp(t, k) { return CALLS[k] ? wagon(t, ['coach']) : k === 'crane' ? cargoCar(t) : 0; }
+  var COACH = { coach: 1, 'double': 1 };
+  function cargoCar(t) { return wagon(t, ['coal', 'gifts', 'logs', 'mixer', 'tanker', 'icecream', 'tender']); }
+  function lineUp(t, k) { return CALLS[k] ? (A.ENGINES[t.cars[0].t].seats && !t.cars.some(function (q) { return COACH[q.t]; }) ? 0 : wagon(t, ['coach', 'double'])) : k === 'crane' ? cargoCar(t) : 0; }
   function pose(t) {
     var n = network();
     t.pos = t.cars.map(function (q) {
@@ -308,7 +312,8 @@
     trains.push(t); chosenTrain = t; t.pos.forEach(function (a) { stars(a[0], a[1], 4); }); toot(t); save();
     return t;
   }
-  function toot(t) { Sound.play(A.ENGINES[S.slots[t.slot][0].t].smoke ? 'whistle' : 'honk'); }
+  function horn(k) { return k === 'tram' ? 'bell' : A.ENGINES[k].smoke ? 'whistle' : 'honk'; }
+  function toot(t) { Sound.play(horn(S.slots[t.slot][0].t)); }
 
   function runTrain(t, dt) {
     var goal = t.off || t.wait > 0 ? 0 : SPEEDS[S.speed], n = network();
@@ -590,7 +595,7 @@
       c.save(); c.translate(x, y); c.scale(L.k, L.k); A.side(c, v.t, v.c, shed.turn); c.restore();
       if (n === shed.sel && tab === 2) { var by = L.y - 165 * L.k - Math.abs(Math.sin(time * 4)) * 12 * u; A.poly(c, [[x - 20 * u, by - 22 * u], [x + 20 * u, by - 22 * u], [x, by + 6 * u]], '#e8443a'); }
     });
-    S.slots.forEach(function (s, n) { // which of the three trains
+    S.slots.forEach(function (s, n) { // which of the trains
       var b = shedBadge(n), on = n === shed.slot; A.dot(c, b.x, b.y + 4 * u, b.r, 'rgba(0,0,0,.2)'); A.dot(c, b.x, b.y, b.r, '#fff'); A.dot(c, b.x, b.y, b.r * 0.87, on ? '#ffd02e' : '#cfe8fb');
       c.save(); c.translate(b.x, b.y + b.r * 0.42); var k = b.r * 1.45 / A.def(s[0].t).len; c.scale(k, k); A.side(c, s[0].t, s[0].c, 0); c.restore();
     });
@@ -601,12 +606,12 @@
     });
   }
   function blobOf(g, x, y, r, col) { A.dot(g, x, y, r, col); A.dot(g, x + r * 0.75, y + r * 0.6, r * 0.42, col); A.dot(g, x - r * 0.85, y - r * 0.5, r * 0.36, col); A.dot(g, x - r * 0.3, y - r * 0.35, r * 0.24, 'rgba(255,255,255,.65)'); }
-  function shedBadge(n) { var r = 2.9 * R; return { x: (W - TRAY * R) / 2 + (n - 1) * 7 * R, y: H - 3.7 * R, r: r }; }
+  function shedBadge(n) { var r = 2.9 * R; return { x: (W - TRAY * R) / 2 + (n - (S.slots.length - 1) / 2) * 7 * R, y: H - 3.7 * R, r: r }; }
   function held() { var h = null; fingers.forEach(function (f) { if (f.lifted) h = f; }); return h; }
   function shedAt(x, y) { var L = shedLayout(), n = -1; if (y > L.y - 170 * L.k && y < L.y + 20) L.v.forEach(function (v, i) { if (Math.abs(x - v.x) < v.w / 2 + 6) n = i; }); return n; }
   function shedAdd(k, x) {
     var V = S.slots[shed.slot], v = { t: k, c: A.def(k).col };
-    if (A.ENGINES[k]) { V[0] = v; shed.sel = 0; shed.hops[0] = 1; Sound.play(A.ENGINES[k].smoke ? 'whistle' : 'honk'); burst(0); }
+    if (A.ENGINES[k]) { if (V[1] && V[1].t === 'tender') V.splice(1, 1); V[0] = v; if (A.ENGINES[k].tender) { V.splice(1, 0, { t: 'tender', c: v.c }); if (V.length > MAX_WAGONS + 1) V.pop(); } shed.sel = 0; shed.hops[0] = 1; Sound.play(horn(k)); burst(0); }
     else {
       if (V.length > MAX_WAGONS) V.pop(); var at = V.length;
       if (x !== undefined) { at = 1; shedLayout().v.forEach(function (q, i) { if (i && x < q.x) at = i + 1; }); }
@@ -614,7 +619,7 @@
     }
     save();
   }
-  function paint(n, col) { var V = S.slots[shed.slot]; if (!V[n]) n = 0; V[n].c = col; shed.sel = n; shed.hops[n] = 0.7; Sound.play('sparkle'); burst(n, col); save(); }
+  function paint(n, col) { var V = S.slots[shed.slot]; if (!V[n]) n = 0; V[n].c = col; if (!n && V[1] && V[1].t === 'tender') V[1].c = col; shed.sel = n; shed.hops[n] = 0.7; Sound.play('sparkle'); burst(n, col); save(); }
   function burst(n, col) { var L = shedLayout(); for (var i = 0; i < 16; i++) bit('dot', L.v[n].x, L.y - 60 * L.k, (Math.random() - 0.5) * 7, -Math.random() * 5, 0.8, 0.2 + Math.random() * 0.2, col || A.PAINTS[i % 8]); }
 
   // ---- the tray ----------------------------------------------------------------------------------------
@@ -625,7 +630,7 @@
       { pic: 'house', col: '#f59a1c', all: ['house', 'barn', 'castle', 'bakery', 'windmill', 'lighthouse', 'tent', 'wheel'] },
       { pic: 'tree', col: '#35ad4c', all: ['tree', 'pine', 'apple', 'flowers', 'mushroom', 'rocks', 'boat', 'balloon'] },
       { pic: 'girl', col: '#2f8fe8', all: ['girl', 'boy', 'cow', 'sheep', 'pig', 'duck', 'dog', 'giraffe'] },
-      { pic: 'steam', col: '#9b5de5', all: ['#0', '#1', '#2', 'shop'] }
+      { pic: 'steam', col: '#9b5de5', all: ['#0', '#1', '#2', '#3', '#4', '#5', 'shop'] }
     ],
     shed: [{ pic: 'steam', col: '#e8443a', all: Object.keys(A.ENGINES) }, { pic: 'coach', col: '#f59a1c', all: Object.keys(A.WAGONS) }, { pic: 'paint', col: '#35ad4c', all: A.PAINTS }]
   };
@@ -635,8 +640,12 @@
     if (k === 'paint') { ['#e8443a', '#ffd02e', '#2f7fe0'].forEach(function (col, i) { A.dot(g, cv.width * (0.32 + i * 0.18), cv.height * (i % 2 ? 0.36 : 0.6), cv.width * 0.17, col); }); }
     else if (k[0] === '#' && k.length > 2) blobOf(g, cv.width / 2, cv.height / 2, cv.width * 0.3, k);
     else if (k[0] === '#') { // a whole little train
-      var V = S.slots[+k[1]], total = 0; V.forEach(function (v) { total += A.def(v.t).len + 14; }); var z = Math.min(cv.width * 0.96 / total, cv.height / 160), x = cv.width / 2 + total * z / 2;
-      V.forEach(function (v) { var l = A.def(v.t).len * z; g.save(); g.translate(x - l / 2, cv.height * 0.5 + 62 * z); g.scale(z, z); A.side(g, v.t, v.c, 0); g.restore(); x -= l + 14 * z; });
+      var V = S.slots[+k[1]], rows = [V.slice(0, 1), V.slice(1)]; // the engine on top, its wagons underneath
+      rows.forEach(function (row, n) {
+        var total = -14; row.forEach(function (v) { total += A.def(v.t).len + 14; }); if (total < 0) return;
+        var z = Math.min(cv.width * 0.96 / total, cv.height * (n ? 0.36 : 0.56) / 160), x = cv.width / 2 + total * z / 2, y = cv.height * (n ? 0.97 : V.length > 1 ? 0.58 : 0.75);
+        row.forEach(function (v) { var l = A.def(v.t).len * z; g.save(); g.translate(x - l / 2, y); g.scale(z, z); A.side(g, v.t, v.c, 0); g.restore(); x -= l + 14 * z; });
+      });
     } else if (k === 'shop') { g.save(); g.translate(cv.width / 2, cv.height / 2); var s = cv.height / 130; g.scale(s, s); g.rotate(0.75); A.box(g, -8, -34, 16, 84, 7, '#e9bd84'); A.box(g, -28, -52, 56, 26, 7, '#dfe4ec'); g.rotate(-1.5); A.box(g, -7, -24, 14, 74, 6, '#ffd02e'); A.dot(g, 0, -34, 21, '#ffd02e'); A.box(g, -8, -62, 16, 30, 3, '#2f8fe8'); g.restore(); }
     else A.icon(g, cv.width, k);
     return cv;
@@ -650,9 +659,8 @@
       b.addEventListener('pointerdown', function () { tab = i; Sound.play('tap'); tray(); }); tabs.appendChild(b);
     });
     set[tab].all.forEach(function (k) {
-      var b = document.createElement('button'), wide = k === 'shop' || /^#\d$/.test(k) || (screen === 'shed' && tab === 0); b.className = 'cell' + (wide ? ' wide' : '') + (k === 'shop' ? ' shop' : ''); b.dataset.k = k; b.setAttribute('aria-label', k);
-      if (screen === 'shed' && tab === 0) { var cv = document.createElement('canvas'), d = Math.min(2, window.devicePixelRatio || 1), g = cv.getContext('2d'); cv.width = 10.5 * R * d; cv.height = 5.6 * R * d; var z = cv.width / 215; g.translate(cv.width / 2, cv.height / 2 + 62 * z * 0.85); g.scale(z * 0.85, z * 0.85); A.side(g, k, A.def(k).col, 0); b.appendChild(cv); }
-      else b.appendChild(wide ? pic(k, 10.5, 5.6) : pic(k, 5.2, 5.2));
+      var b = document.createElement('button'), wide = k === 'shop', train = k[0] === '#' && k.length === 2; b.className = 'cell' + (wide ? ' wide' : '') + (wide ? ' shop' : train ? ' train' : ''); b.dataset.k = k; b.setAttribute('aria-label', k);
+      b.appendChild(wide ? pic(k, 10.5, 5.6) : train ? pic(k, 5.6, 6.4) : pic(k, 5.2, 5.2));
       b.addEventListener('pointerdown', function (e) { grab(e, k); }); if (k === 'crane') b.className += ' span'; cells.appendChild(b);
     });
     $('big').innerHTML = screen === 'shed' ? GO : PLAY; if (screen === 'shed') $('big').classList.remove('wow');
@@ -742,9 +750,9 @@
   }
   function tapBoard(f) {
     if (screen === 'shed') {
-      for (var n = 0; n < 3; n++) { var b = shedBadge(n); if (Math.hypot(b.x - f.x, b.y - f.y) < b.r * 1.15) { shed.slot = n; shed.sel = 0; shed.all = true; shed.slide = -W * 0.6; Sound.play('tap'); return; } }
+      for (var n = 0; n < S.slots.length; n++) { var b = shedBadge(n); if (Math.hypot(b.x - f.x, b.y - f.y) < b.r * 1.15) { shed.slot = n; shed.sel = 0; shed.all = true; shed.slide = -W * 0.6; Sound.play('tap'); return; } }
       shed.all = false;
-      if (f.n >= 0) { var v = S.slots[shed.slot][f.n]; shed.sel = f.n; shed.hops[f.n] = 1; Sound.play({ steam: 'whistle', puffer: 'whistle', diesel: 'honk', express: 'honk', coach: 'giggle', coal: 'crunch', logs: 'knock', tanker: 'bubble', mixer: 'whoosh', zoo: 'munch', gifts: 'sparkle', icecream: 'music' }[v.t]); }
+      if (f.n >= 0) { var v = S.slots[shed.slot][f.n]; shed.sel = f.n; shed.hops[f.n] = 1; Sound.play({ steam: 'whistle', puffer: 'whistle', diesel: 'honk', express: 'honk', coach: 'giggle', 'double': 'giggle', tender: 'crunch', coal: 'crunch', logs: 'knock', tanker: 'bubble', mixer: 'whoosh', zoo: 'munch', gifts: 'sparkle', icecream: 'music' }[v.t] || horn(v.t)); }
       return;
     }
     if (f.kind === 'lever') { nextWay(f.piece); return; }
@@ -881,6 +889,6 @@
   // The Android back gesture steps back a screen. On the home screen it does nothing, so little hands stay in the game.
   window.onBack = function () { if (screen === 'shed') leaveShed(false); else if (playing) setPlay(false); else if (screen === 'world') goHome(); };
   window.onSleep = function (s) { if (s) saveNow(); Sound.sleep(s); };
-  window.tiny = { step: function () { trains.forEach(function (t) { runTrain(t, 1 / 40); }); machines(1 / 40); }, knob: function (id) { var q = knobAt(network().get(id)); return [sx(q[0]), sy(q[1])]; }, lift: function (id) { return liftBridge(network().get(id)); }, opened: function (id) { return opened(network().get(id)); }, state: function () { return { screen: screen, playing: playing, world: world, trains: trains, cam: cam, sx: sx, sy: sy, open: world ? T.openEnds(world.p).length : 0 }; } };
+  window.tiny = { step: function () { trains.forEach(function (t) { runTrain(t, 1 / 40); }); machines(1 / 40); }, knob: function (id) { var q = knobAt(network().get(id)); return [sx(q[0]), sy(q[1])]; }, lift: function (id) { return liftBridge(network().get(id)); }, opened: function (id) { return opened(network().get(id)); }, state: function () { return { slots: S.slots, screen: screen, playing: playing, world: world, trains: trains, cam: cam, sx: sx, sy: sy, open: world ? T.openEnds(world.p).length : 0 }; } };
   Sound.set(S.sound); soundIcon(); resize(); requestAnimationFrame(frame);
 })();

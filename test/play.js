@@ -137,6 +137,31 @@ const url = 'file://' + path.resolve(__dirname, '../assets/index.html'), shots =
       const before = await get(2, 'sw') || 0; a = await knob(2); await t.tapAt(...a); assert.equal(await get(2, 'sw'), 1 - before, 'it works while the train runs'); await t.wait(200); await t.pic('slider3');
       await t.p.evaluate(() => onBack()); await t.p.evaluate(() => onBack()); await t.wait(200); await t.p.reload(); await t.wait(300); await t.tap('.card'); await t.wait(200); assert.equal(await get(4, 'out'), 2, 'the choice is saved');
     }),
+    run('every engine and wagon can be built, and all of them run', HD8, async t => {
+      await t.tap('.card'); await t.wait(300); await t.tap('[data-tab="5"]'); await t.pic('trains'); await t.tap('[data-k=shop]'); await t.wait(700);
+      const slot = () => t.p.evaluate(() => JSON.parse(localStorage.tinytracks1).slots[0]), engines = await t.p.evaluate(() => Object.keys(Art.ENGINES));
+      await t.pic('engines'); assert.equal(engines.length, 10);
+      for (const k of engines) { await t.tap(`[data-k=${k}]`); await t.wait(500); const v = await slot(); assert.equal(v[0].t, k); assert.equal(v.filter(q => q.t === 'tender').length, k === 'comet' ? 1 : 0, 'only the big engine brings a tender'); }
+      await t.tap('[data-tab="1"]'); await t.pic('wagons'); for (const k of await t.p.evaluate(() => Object.keys(Art.WAGONS))) await t.tap(`[data-k=${k}]`); await t.wait(500); assert.equal((await slot()).length, 7);
+      await t.p.evaluate(() => {
+        onBack(); const w = tiny.state().world; w.p.length = 0;
+        Track.lay(17, 5, 0, ['hill', 'halt+', 'straight', 'curve+', 'curve+', 'straight', 'grand+', 'hill', 'curve+', 'curve+']).forEach((p, i) => { p.id = i + 1; w.p.push(p); }); onBack();
+      });
+      await t.wait(200); await t.tap('.card'); await t.wait(300); assert.equal((await t.state()).open, 0);
+      for (const batch of [engines.slice(0, 5), engines.slice(5)]) {
+        await t.p.evaluate(batch => batch.forEach((k, i) => { tiny.state().slots[i].splice(0, 9, { t: k, c: Art.ENGINES[k].col }, { t: 'double', c: '#e8443a' }); }), batch);
+        await t.tap('[data-tab="5"]'); for (let i = 0; i < 5; i++) await t.tap(`.cell >> nth=${i}`); await t.wait(200); await t.tap('#big'); await t.wait(200); await t.pic('run-' + batch[0]);
+        const r = await t.p.evaluate(() => {
+          const s = tiny.state(), out = s.trains.map(t => ({ k: t.cars[0].t, far: 0, jump: 0, calls: 0 })), last = [];
+          for (let n = 0; n < 2400; n++) {
+            tiny.step(); s.trains.forEach((t, i) => { const a = t.pos[0], b = last[i], o = out[i]; if (b) { o.far += Math.hypot(a[0] - b[0], a[1] - b[1]); o.jump = Math.max(o.jump, Math.abs(Math.atan2(Math.sin(a[2] - b[2]), Math.cos(a[2] - b[2])))); if (t.at && t.at !== b.at) o.calls++; } last[i] = Object.assign(a.slice(), { at: t.at }); });
+          }
+          return out;
+        });
+        assert.deepEqual(r.map(o => o.k), batch); r.forEach(o => assert.ok(o.far > 40 && o.jump < 0.35 && o.calls > 1, JSON.stringify(o)));
+        await t.tap('#stopPlay'); await t.wait(400);
+      }
+    }),
     run('every piece and toy can be added by tapping', HD8, async t => {
       await t.tap('.card'); await t.wait(300);
       for (const k of ['station', 'crossing', 'tunnel', 'wash', 'crane', 'hill', 'drawbridge']) { await t.tap(`[data-tab="${/crossing|hill|draw/.test(k) ? 0 : 1}"]`); await t.tap(`[data-k=${k}]`); }

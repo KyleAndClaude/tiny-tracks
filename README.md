@@ -17,7 +17,7 @@ There is nothing to read, nothing to lose and no way to get stuck.
 - **Points:** pull the red slider across to choose the way. Green arrows show the open route, and a red bar marks the closed one.
 - **Turntable:** the engine drives on, is turned round, and leaves by a different track each time. Pull the red knob round the ring to choose the way out.
 - **Water is fine:** track laid over water turns into a bridge.
-- **Workshop:** the hammer and spanner, or a tap on a train shed, open the workshop, with 4 engines, 8 wagons and paint. There are three trains to keep.
+- **Workshop:** the hammer and spanner, or a tap on a train shed, open the workshop, with 10 engines, 10 wagons and paint. There are six trains to keep.
 - **Three places:** meadow, snow and beach. Each keeps its own railway, saved automatically.
 
 To throw something away, drag it onto the tray. The blue arrow undoes. The broom clears the map, but only after a long press.
