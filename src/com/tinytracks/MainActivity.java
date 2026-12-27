@@ -37,13 +37,9 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        prepare(web);
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
     }
-
-    /** For a store's own version of the app to add to the page. Nothing here in the normal app. */
-    protected void prepare(WebView web) { }
 
     private void fullScreen() {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN

@@ -19,15 +19,14 @@ There is nothing to read, nothing to lose and no way to get stuck.
 - **Points:** pull the red slider across to choose the way. Green arrows show the open route, and a red bar marks the closed one.
 - **Turntable:** the engine drives on, is turned round, and leaves by a different track each time. Pull the red knob round the ring to choose the way out.
 - **Water is fine:** track laid over water turns into a bridge.
-- **Workshop:** the hammer and spanner, or a tap on a train shed, open the workshop, with 13 engines, 13 wagons and paint. There are six trains to keep.
+- **Workshop:** the hammer and spanner, or a tap on a train shed, open the workshop, with 13 engines, 13 wagons and ten paints, including shiny gold and silver. There are six trains to keep.
 - **Three places:** meadow, snow and desert. Each keeps its own railway, saved automatically, and has its own buildings, plants, animals and people: igloos and polar bears in the snow, pyramids and camels in the desert. Hills, tunnels and track are snowy or sandy to match.
 
 To throw something away, drag it onto the tray. The blue arrow undoes. The broom clears the map, but only after a long press.
 
 ## For grown-ups
 
-- No adverts, accounts or tracking. The app asks for no Android permissions and works offline.
-- **Support:** the version for the Amazon Appstore has one optional purchase, gold and silver paint, behind a sum for grown-ups in Settings. Everything else is free.
+- No adverts, purchases, accounts or internet use. The app asks for no Android permissions.
 - The Back gesture never leaves the app. To stop the Home gesture too, use Amazon Kids or your tablet's screen pinning.
 - The first screen has a sound button, a settings cog, and a question mark that opens a one-page guide.
 
@@ -47,10 +46,8 @@ The game is plain JavaScript and canvas in `assets/`, with no libraries. Open `a
 | `assets/track.js` | Track shapes, joining, the bear's route finder and train movement |
 | `assets/art.js` | All the drawings |
 | `assets/lands.js` | The toys that belong to the snow and the desert, and which toys each map offers |
-| `assets/shop.js` | Decides whether there is gold and silver paint, and whether it is free, pretend or a real purchase |
-| `amazon/` | Amazon's purchase system, used only in the Amazon build |
 | `assets/sound.js` | All the sounds, made in code |
 | `assets/game.js` | Screens, touch, building, the workshop and play |
 
 Test with `node --test "test/*.test.js"`, and `node test/play.js`, which plays the game with simulated touches and needs Playwright.
-Build with `build.sh`; the instructions are at the top of the file. `VARIANT=trial` builds a separate "Tiny Tracks Trial" app, for trying out gold and silver paint behind a pretend payment. `VARIANT=amazon` builds the version for the Amazon Appstore, with a real purchase; it needs the app's public key from the Amazon developer console saved as `amazon/AppstoreAuthenticationKey.pem`. The normal app has none of this. `test/store` checks the purchase code; the instructions are at the top of `StoreTest.java`.
+Build with `build.sh`; the instructions are at the top of the file.

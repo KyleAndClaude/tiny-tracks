@@ -1,5 +1,0 @@
-    <!-- Lets the app find the Amazon Appstore, and Amazon's App Tester. Still no permissions: the Appstore does the talking. -->
-    <queries>
-        <package android:name="com.amazon.venezia" />
-        <package android:name="com.amazon.sdktester" />
-    </queries>

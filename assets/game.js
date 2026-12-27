@@ -686,7 +686,7 @@
       { pic: 'steam', col: '#9b5de5', all: ['#0', '#1', '#2', '#3', '#4', '#5', 'shop'] }
     ],
     shed: [{ pic: 'steam', col: '#e8443a', all: STEAM }, { pic: 'express', col: '#9b5de5', all: Object.keys(A.ENGINES).filter(not(STEAM)) },
-      { pic: 'coach', col: '#f59a1c', all: Object.keys(A.WAGONS).filter(not(FREIGHT)) }, { pic: 'coal', col: '#f7c524', all: FREIGHT }, { pic: 'paint', col: '#35ad4c', all: A.PAINTS }]
+      { pic: 'coach', col: '#f59a1c', all: Object.keys(A.WAGONS).filter(not(FREIGHT)) }, { pic: 'coal', col: '#f7c524', all: FREIGHT }, { pic: 'paint', col: '#35ad4c', all: A.PAINTS.concat(Object.keys(A.METALS)) }]
   };
   var PLAY = '<svg viewBox="0 0 24 24"><path d="M6 3v18l15-9z"/></svg>', GO = '<svg viewBox="0 0 44 24"><path d="M2 5h12v3h12V4h5v4h3l2 9h-3a4 4 0 0 0-7 0h-3a4 4 0 0 0-7 0h-3a4 4 0 0 0-7 0H2zm3 3v4h6V8z"/><circle cx="9" cy="19" r="3"/><circle cx="19.500" cy="19" r="3"/><circle cx="29.500" cy="19" r="3"/><path d="m37 6 6 5-6 5z"/></svg>';
   function pic(k, w, h) {
@@ -704,10 +704,9 @@
     else A.icon(g, cv.width, k, '', theme);
     return cv;
   }
-  function shiny() { return Shop.mode === 'all' || (Shop.sells && !!S.paints); }
   function tray() {
     if (screen === 'home') return;
-    var set = TRAYS[screen].map(function (s) { var l = s.all || A.TOYS[theme][s.toys]; if (s.pic === 'paint' && shiny()) l = l.concat(Shop.paints); return { pic: s.pic || l[0], col: s.col, all: l }; }), tabs = $('tabs'), cells = $('cells'); if (tab >= set.length) tab = 0;
+    var set = TRAYS[screen].map(function (s) { var l = s.all || A.TOYS[theme][s.toys]; return { pic: s.pic || l[0], col: s.col, all: l }; }), tabs = $('tabs'), cells = $('cells'); if (tab >= set.length) tab = 0;
     tabs.innerHTML = cells.innerHTML = '';
     set.forEach(function (s, i) {
       var b = document.createElement('button'); b.className = 'tab' + (i === tab ? ' on' : ''); b.style.background = s.col; b.setAttribute('aria-label', s.pic); b.dataset.tab = i; b.appendChild(pic(s.pic, 3.5, 3.5));
@@ -888,10 +887,7 @@
   press('toot', function () { chosenTrain.hop = 1; toot(chosenTrain); });
   press('slow', function () { S.speed = (S.speed + 1) % 3; Sound.play('tap'); driveIcons(); save(); });
   press('sound', function () { S.sound = !S.sound; Sound.set(S.sound); Sound.play('tap'); soundIcon(); saveNow(); });
-  function settings(open) {
-    $('settings').className = open ? 'open' : ''; $('supRow').style.display = Shop.sells ? '' : 'none';
-    $('supRow').innerHTML = S.paints ? '<span><b>Thank you!</b><small>Gold and silver paint are unlocked</small></span><em></em>' : '<span><b>Support Tiny Tracks</b><small>Get gold and silver paint for the trains</small></span><em></em>';
-    $('zoomSet').setAttribute('aria-checked', S.zoom !== false); }
+  function settings(open) { $('settings').className = open ? 'open' : ''; $('zoomSet').setAttribute('aria-checked', S.zoom !== false); }
   function howTo(open) {
     $('help').className = open ? 'open' : ''; if (!open) return;
     $('helpZoom').style.display = S.zoom === false ? 'none' : '';
@@ -906,60 +902,6 @@
   press('setDone', function () { Sound.play('tap'); settings(false); });
   press('zoomSet', function () { S.zoom = S.zoom === false; Sound.play('tap'); settings(true); saveNow(); });
   $('settings').addEventListener('pointerdown', function (e) { e.preventDefault(); if (e.target === $('settings')) settings(false); }); // a tap outside closes it
-  // ---- supporting the game (trial and Amazon builds; see shop.js). A sum keeps children out, then the offer, then thanks. ----
-  var sum = null, supTimer = 0, paying = 0, restoring = false, price = '', asking = 0, note = '';
-  function support(page) { // 'gate', 'offer', 'thanks' or nothing to close
-    $('support').className = page ? 'open ' + page : ''; clearInterval(supTimer);
-    if (page === 'gate') ask();
-    if (page === 'offer' || page === 'thanks') { shine(); supTimer = setInterval(shine, 50); }
-    if (page === 'offer') offer();
-  }
-  function offer() { // the price only ever comes from the shop
-    $('supBuy').textContent = paying || asking ? 'One moment\u2026' : price ? 'Buy for ' + price : 'Try again'; $('supBuy').disabled = !!(paying || asking);
-    $('supNote').textContent = paying || asking ? '' : note || (price ? '' : 'The Amazon shop can\u2019t be reached. Check the internet, then try again.');
-  }
-  function askPrice() { clearTimeout(asking); asking = setTimeout(function () { window.onShop('noprice'); }, 15000); Shop.load(); }
-  function lockPaints() { // gold and silver trains go back to their first colours
-    S.paints = false; S.slots.forEach(function (s) { s.forEach(function (v) { if (A.METALS[v.c]) v.c = A.def(v.t).col; }); }); saveNow(); cards();
-  }
-  // Answers from the shop. They can come at any time, such as when a parent approves a purchase a day later.
-  window.onShop = function (what, value) {
-    var open = $('support').className === 'open offer', mine = open && (paying || restoring);
-    if (what === 'price' || what === 'noprice') { clearTimeout(asking); asking = 0; price = value || ''; }
-    else if (what === 'none') { if (restoring) note = 'No earlier purchase was found on this Amazon account.'; restoring = false; }
-    else {
-      clearTimeout(paying); paying = 0; restoring = false;
-      if (what === 'owned') { if (!S.paints) { S.paints = true; saveNow(); if (screen === 'shed') tray(); } if (mine) Sound.play('cheer'); if (open) support('thanks'); return; }
-      if (what === 'lost') lockPaints();
-      note = what === 'pending' ? 'Waiting for a parent to say yes. The paints will appear once they do.' : what === 'failed' ? 'Nothing was bought.' : what === 'unavailable' ? 'This can\u2019t be bought here at the moment.' : '';
-    }
-    if (open) offer();
-  };
-  function ask() {
-    var a = 6 + Math.floor(Math.random() * 4), b = 3 + Math.floor(Math.random() * 7); sum = { is: String(a * b), got: '' }; $('supSum').innerHTML = a + ' &times; ' + b + ' ='; $('supGot').textContent = '';
-  }
-  function digit(d) {
-    if (sum.got.length > 1) return; sum.got += d; $('supGot').textContent = sum.got; Sound.play('tap'); if (sum.got.length < 2) return; // every answer has two digits
-    if (sum.got === sum.is) setTimeout(function () { if ($('support').className !== 'open gate') return; note = ''; if (!price) askPrice(); support('offer'); }, 200);
-    else { $('supGot').className = 'no'; setTimeout(function () { $('supGot').className = ''; ask(); }, 500); }
-  }
-  function shine() { // two shiny trains, gleaming
-    var cv = $('supShow'), d = Math.min(2, window.devicePixelRatio || 1), w = Math.round(28 * R * d), h = Math.round(8.4 * R * d), g = cv.getContext('2d'), z = w / 470; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } else g.clearRect(0, 0, w, h);
-    [['steam', 0.25], ['comet', 0.75]].forEach(function (e, i) { g.save(); g.translate(w * e[1], h * 0.95); g.scale(z, z); A.side(g, e[0], Shop.paints[i], 0); g.restore(); });
-  }
-  press('supRow', function () { Sound.play('tap'); settings(false); support(S.paints ? 'thanks' : 'gate'); });
-  $('supKeys').addEventListener('pointerdown', function (e) { e.preventDefault(); if (e.target.dataset.d) digit(e.target.dataset.d); });
-  press('supBuy', function () {
-    if (paying || asking || S.paints) return; Sound.play('tap'); note = '';
-    if (price) { paying = setTimeout(function () { paying = 0; offer(); }, 90000); Shop.buy(); } else askPrice();
-    offer();
-  });
-  press('supOld', function () { if (paying || asking) return; Sound.play('tap'); restoring = true; note = 'Looking\u2026'; offer(); Shop.load(); });
-  press('supReset', function () { lockPaints(); Sound.play('poof'); support(''); }); // trial only, so it can be tried again
-  ['supNo', 'supNot', 'supDone'].forEach(function (id) { press(id, function () { Sound.play('tap'); support(''); }); });
-  $('support').addEventListener('pointerdown', function (e) { e.preventDefault(); if (e.target === $('support')) support(''); });
-  if (Shop.mode === 'trial') $('copy').innerHTML += ' &middot; Trial version';
-  if (Shop.mode === 'amazon') document.documentElement.className = 'amazon';
   var clearTimer = 0; // clearing takes a long press, so it cannot happen by accident
   press('clear', function () { $('clear').classList.add('held'); clearTimer = setTimeout(function () { $('clear').classList.remove('held'); clearTimer = 0; if (!world.p.length && !world.i.length) return; remember(); world.p.concat(world.i).forEach(function (o) { puffs(o.x, o.y); }); world.p = []; world.i = []; trains = []; Sound.play('poof'); changed(); }, 1250); });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (n) { $('clear').addEventListener(n, function () { clearTimeout(clearTimer); $('clear').classList.remove('held'); }); });
@@ -1042,9 +984,8 @@
   window.addEventListener('resize', resize);
   window.addEventListener('pagehide', saveNow);
   // The Android back gesture steps back a screen. On the home screen it does nothing, so little hands stay in the game.
-  window.onBack = function () { if ($('settings').className) settings(false); else if ($('support').className) support(''); else if ($('help').className) howTo(false); else if (screen === 'shed') leaveShed(false); else if (playing) setPlay(false); else if (screen === 'world') goHome(); };
+  window.onBack = function () { if ($('settings').className) settings(false); else if ($('help').className) howTo(false); else if (screen === 'shed') leaveShed(false); else if (playing) setPlay(false); else if (screen === 'world') goHome(); };
   window.onSleep = function (s) { if (s) saveNow(); Sound.sleep(s); };
   window.tiny = { fresh: fresh, step: function () { trains.forEach(function (t) { runTrain(t, 1 / 40); }); machines(1 / 40); }, knob: function (id) { var q = knobAt(network().get(id)); return [sx(q[0]), sy(q[1])]; }, lift: function (id) { return liftBridge(network().get(id)); }, opened: function (id) { return opened(network().get(id)); }, state: function () { return { slots: S.slots, worlds: S.worlds, bridges: world ? bridges() : [], screen: screen, playing: playing, world: world, trains: trains, cam: cam, zoom: zoom, sx: sx, sy: sy, open: world ? T.openEnds(world.p).length : 0 }; } };
   Sound.set(S.sound); soundIcon(); resize(); requestAnimationFrame(frame);
-  if (Shop.mode === 'amazon') { S.paints = Shop.owned(); if (!S.paints) lockPaints(); askPrice(); }
 })();

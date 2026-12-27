@@ -62,27 +62,17 @@ h1 { height: 10.200rem; margin-bottom: .9rem; color: transparent; font-size: 1re
 .card { width: 16rem; height: 13.500rem; margin: 0 .9rem; border-radius: 2rem; overflow: hidden; border: .55rem solid #fff; box-shadow: 0 .5rem 0 rgba(0,0,0,.18); transition: transform .12s; background: #fff; }
 .card:active { transform: scale(.95); } .card canvas { width: 100%; height: 100%; border-radius: 1.400rem; }
 #sound { position: absolute; left: 1rem; bottom: 1rem; } #cog { position: absolute; right: 1rem; top: 1rem; } #ask { position: absolute; left: 1rem; top: 1rem; }
-#settings, #help, #support { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(20,45,75,.55); display: none; align-items: center; justify-content: center; }
-#settings.open, #help.open, #support.open { display: flex; }
-#setBox, #helpBox, #supBox { width: 30rem; padding: 1.800rem; border-radius: 2rem; background: #fff; border: .5rem solid #ffc14d; text-align: center; color: #2b3442; box-shadow: 0 .6rem 0 rgba(0,0,0,.2); }
-#setBox h2, #helpBox h2, #supBox h2 { font-size: 2.200rem; line-height: 1.100; margin-bottom: 1.300rem; }
-#setBox button, #helpBox button, #supBox button { font-family: inherit; color: inherit; }
-#zoomSet, #supRow { width: 100%; padding: 1.100rem 1.200rem; border-radius: 1.200rem; background: #eaf2fb; display: flex; align-items: center; justify-content: space-between; text-align: left; }
-#zoomSet b, #supRow b { display: block; font-size: 1.500rem; } #zoomSet small, #supRow small { display: block; margin-top: .2rem; font-size: 1rem; color: #56637a; }
+#settings, #help { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(20,45,75,.55); display: none; align-items: center; justify-content: center; }
+#settings.open, #help.open { display: flex; }
+#setBox, #helpBox { width: 30rem; padding: 1.800rem; border-radius: 2rem; background: #fff; border: .5rem solid #ffc14d; text-align: center; color: #2b3442; box-shadow: 0 .6rem 0 rgba(0,0,0,.2); }
+#setBox h2, #helpBox h2 { font-size: 2.200rem; line-height: 1.100; margin-bottom: 1.300rem; }
+#setBox button, #helpBox button { font-family: inherit; color: inherit; }
+#zoomSet { width: 100%; padding: 1.100rem 1.200rem; border-radius: 1.200rem; background: #eaf2fb; display: flex; align-items: center; justify-content: space-between; text-align: left; }
+#zoomSet b { display: block; font-size: 1.500rem; } #zoomSet small { display: block; margin-top: .2rem; font-size: 1rem; color: #56637a; }
 #zoomSet i { position: relative; flex: none; width: 5rem; height: 2.800rem; margin-left: 1rem; border-radius: 1.400rem; background: #aab4c2; transition: background .15s; }
 #zoomSet i:after { content: ''; position: absolute; left: .3rem; top: .3rem; width: 2.200rem; height: 2.200rem; border-radius: 50%; background: #fff; transition: transform .15s; }
 #zoomSet[aria-checked="true"] i { background: #35ad4c; } #zoomSet[aria-checked="true"] i:after { transform: translateX(2.200rem); }
 #setBox #setDone, #helpBox #helpDone { margin-top: 1.400rem; padding: .8rem 3rem; border-radius: 1.400rem; background: #2a7a3c; color: #fff; font-size: 1.400rem; font-weight: 700; }
-#supRow { margin-top: .8rem; background: #fff3cf; } #supRow em { flex: none; width: 1.100rem; height: 1.100rem; margin: 0 .8rem; border: solid #b57a08; border-width: .35rem .35rem 0 0; transform: rotate(45deg); }
-#supBox { width: 34rem; padding: 1.500rem 1.800rem; } #supBox h2 { margin-bottom: .5rem; } #supBox p { font-size: 1.250rem; line-height: 1.300; color: #45536a; }
-#supBox section, #supShow { display: none; } #support.gate .gate, #support.offer .offer, #support.thanks .thanks { display: block; } #support.offer #supShow, #support.thanks #supShow { display: block; width: 28rem; height: 8.400rem; margin: 0 auto .9rem; }
-#supAsk { display: flex; align-items: center; justify-content: center; margin: 1rem 0; font-size: 2.600rem; font-weight: 700; } #supGot { width: 5.500rem; height: 4rem; margin-left: 1rem; border-radius: 1rem; background: #eaf2fb; line-height: 4rem; } #supGot.no { background: #fbd3cf; color: #a92c25; }
-#supKeys { display: grid; grid-template-columns: repeat(5, 1fr); grid-gap: .6rem; } #supBox #supKeys button { height: 4rem; border-radius: 1rem; background: #2f6fd0; color: #fff; font-size: 1.700rem; font-weight: 700; }
-#supBox .main { margin: 1.100rem 0 .7rem; padding: .9rem 2.600rem; border-radius: 1.400rem; background: #2a7a3c; color: #fff; font-size: 1.500rem; font-weight: 700; } #supBox .main:disabled { background: #6d7480; }
-#supBox .pretend { display: inline-block; padding: .4rem 1rem; border-radius: .8rem; background: #fff3cf; color: #6b4a05; font-size: 1.100rem; }
-#supBox .quiet { display: block; margin: .7rem auto 0; padding: .5rem 1.500rem; font-size: 1.200rem; font-weight: 700; color: #45536a; text-decoration: underline; }
-#supBox .real, .amazon #supBox .pretend, .amazon #supBox #supReset { display: none; } .amazon #supBox p.real { display: block; font-size: 1.100rem; } .amazon #supBox .quiet.real { display: inline-block; margin-right: 1rem; } .amazon #supNot { display: inline-block; }
-#supBox #supNote { min-height: 1.600rem; margin-bottom: .3rem; font-size: 1.150rem; font-weight: 700; color: #8a3a10; }
 
 /* What shows on each screen */
 #helpBox { width: 51rem; padding: 1.100rem 1.300rem; } #helpBox h2 { margin-bottom: .8rem; }
