@@ -165,7 +165,10 @@
       return joined || inside(attach('curve', e, 1, 0)) || inside(attach('curve', e, -1, 0));
     });
   }
+  // Points have a slider beside them, on the side away from the curve. It runs out from (x, y) along (nx, ny).
+  function lever(p) { var m = at(geo(p).paths[0], 0.8), s = -(p.side || 1); return { x: m[0], y: m[1], nx: -Math.sin(m[2]) * s, ny: Math.cos(m[2]) * s, a: m[2] }; }
   function roomBeside(p) { // a building next to the track has to be on the map too
+    if (p.k === 'switch') { var l = lever(p); return l.x + l.nx * 1.9 > 0.4 && l.y + l.ny * 1.9 > 0.4 && l.x + l.nx * 1.9 < W - 0.4 && l.y + l.ny * 1.9 < H - 0.4; }
     if (!KINDS[p.k].sided) return true;
     var c = centre(p), x = c[0] - Math.sin(c[2]) * (p.side || 1), y = c[1] + Math.cos(c[2]) * (p.side || 1);
     return x > 1.2 && y > 1.2 && x < W - 1.2 && y < H - 1;
@@ -344,13 +347,15 @@
     return { idx: index(pieces), map: new Map(pieces.map(function (p) { return [p.id, p]; })), get: function (id) { return this.map.get(id); } };
   }
   // A train comes in at connector i. Which path does it take, and is that path driven in reverse?
-  // Points go where they are set. A turntable picks a different way out each time it is asked to `explore`.
+  // Points go where they are set. So does a turntable once its knob has been pulled (p.out). Until then,
+  // or if that way is no use, it picks a different way out each time it is asked to `explore`.
   function enter(net, p, i, explore) {
     var shape = KINDS[p.k].shape, out = shape === 'W' && i === 0 ? (p.sw || 0) + 1 : i ? 0 : 1;
     if (shape === 'T') {
       out = [1, 0, 3, 2][i];
       var via = p.via || [i, i];
       if (!explore && via[0] !== via[1] && via.indexOf(i) >= 0) out = via[0] === i ? via[1] : via[0];
+      else if (p.out !== undefined && p.out !== i && mate(net.idx, p, p.out)) out = p.out;
       else for (var k = 1; k < 5; k++) { var j = (via[1] + k) % 4; if (j !== i && mate(net.idx, p, j)) { out = j; break; } }
       if (explore) p.via = [i, out];
     }
@@ -451,7 +456,7 @@
   }
 
   var api = { D: D, W: W, H: H, KINDS: KINDS, mod8: mod8, geo: geo, ends: ends, centre: centre, at: at, index: index, mate: mate,
-    openEnds: openEnds, looseEnds: looseEnds, inside: inside, overlaps: overlaps, stacked: stacked, fits: fits, attach: attach, options: options, gapAhead: gapAhead, snap: snap,
+    openEnds: openEnds, looseEnds: looseEnds, lever: lever, inside: inside, overlaps: overlaps, stacked: stacked, fits: fits, attach: attach, options: options, gapAhead: gapAhead, snap: snap,
     solve: solve, lay: lay, network: network, seat: seat, valid: valid, advance: advance, ahead: ahead, height: height, locate: locate, nearest: nearest };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Track = api;
 })(this);

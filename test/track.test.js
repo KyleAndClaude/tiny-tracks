@@ -126,3 +126,10 @@ test('a train knows what is coming, in both directions', () => {
   assert.deepEqual(T.ahead(net, tr, 1, 5).map(a => [a.id, a.d]), [[t[2].id, 1], [t[3].id, 4]]);
   assert.deepEqual(T.ahead(net, tr, -1, 5).map(a => [a.id, a.d]), [[t[0].id, 0.5]]);
 });
+
+test('a turntable knob decides the way out', () => {
+  const tt = { k: 'turntable', x: 20, y: 14, h: 0, side: 1, out: 2 }, e = T.ends(tt), t = ids([tt].concat(...[0, 1, 2, 3].map(i => T.lay(e[i].x, e[i].y, e[i].h, ['straight', 'straight', 'straight']))));
+  const net = T.network(t), go = from => { const tr = T.seat(net, {}, t[1 + from * 3].id, 0, true, 0.5, 1); for (let i = 0; i < 160; i++) T.advance(net, tr, 0.05); return Math.floor((t.findIndex(p => p.id === T.locate(net, tr, tr.head)[3].id) - 1) / 3); };
+  for (const out of [1, 2, 3]) { tt.out = out; assert.equal(go(0), out); assert.equal(go(0), out); }
+  tt.out = 0; assert.notEqual(go(0), 0, 'never straight back where it came from');
+});

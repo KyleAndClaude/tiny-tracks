@@ -164,10 +164,11 @@
   // Is this spot on the platform, building or turntable that comes with a piece?
   function beside(p, x, y, r) {
     var K = T.KINDS[p.k], q = T.centre(p), b = A.standAt(p);
-    return (K.sided && Math.hypot(q[0] - x, q[1] - y) < r + 0.5) || (K.shape === 'T' && Math.hypot(q[0] - x, q[1] - y) < r + 1.7) || ((p.k === 'shed' || p.k === 'drawbridge') && Math.hypot(q[0] - x, q[1] - y) < r + 1.1) ||
+    return (K.sided && Math.hypot(q[0] - x, q[1] - y) < r + 0.5) || (K.shape === 'T' && Math.hypot(q[0] - x, q[1] - y) < r + 2.2) || (p.k === 'switch' && nearPlate(p, x, y, r)) || ((p.k === 'shed' || p.k === 'drawbridge') && Math.hypot(q[0] - x, q[1] - y) < r + 1.1) ||
       (p.k === 'hill' && [-1.6, 0, 1.6].some(function (d) { return Math.hypot(q[0] + Math.cos(q[2]) * d - x, q[1] + Math.sin(q[2]) * d - y) < r + 1.2; })) ||
       (!!b && Math.abs(b.x - x) < b.w / 2 + r * 0.6 && y > b.y - b.h && y < b.y + r);
   }
+  function nearPlate(p, x, y, r) { var l = T.lever(p); return Math.hypot(l.x + l.nx * 1.25 - x, l.y + l.ny * 1.25 - y) < r + 0.8; }
   // Slide something to the nearest sensible spot: off the rails, and boats on water.
   // `roomy` also keeps clear of other toys, and off any track behind something tall.
   function settle(it, roomy) {
@@ -423,6 +424,48 @@
     });
     walkers = walkers.filter(function (w) { var b = w.t; w.t += dt / 0.8; if (b <= 0 && w.t > 0) Sound.play('step'); return w.t < 1; });
   }
+  // ---- red sliders: a child pulls these to choose the way -------------------------------------------
+  var levers = {};                                                  // where each one is drawn, sliding towards where it is set
+  function rest(p) { return p.k === 'switch' ? (p.sw ? 1 : 0) : p.out === undefined ? Math.PI / 4 : A.PORT[p.out] + A.BESIDE; }
+  function wrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
+  function drawLever(p, dt) {
+    var v = p.id && levers[p.id] !== undefined ? levers[p.id] : rest(p), pulled = false, glow = 0.5 + 0.5 * Math.sin(time * 4);
+    fingers.forEach(function (f) { if (f.kind === 'lever' && f.piece === p) pulled = true; });
+    if (!pulled) { var d = rest(p) - v; v += (p.k === 'switch' ? d : wrap(d)) * Math.min(1, dt * 14); } if (p.id) levers[p.id] = v;
+    if (p.k === 'switch') A.slider(c, p, v, pulled ? 1.4 : glow); else { var q = A.dial(p, v); A.knob(c, q[0], q[1], 0.42, pulled ? 1.4 : glow); }
+  }
+  function knobAt(p) { // where to touch it, on the map
+    if (p.k === 'turntable') return A.dial(p, rest(p)); var l = T.lever(p), k = 1.6 - rest(p) * 0.75; return [l.x + l.nx * k, l.y + l.ny * k];
+  }
+  function leverNear(x, y) {
+    var best = null, bd = 0.85;
+    world.p.forEach(function (p) {
+      var d = 9, k;
+      if (p.k === 'turntable') { k = knobAt(p); d = Math.hypot(k[0] - x, k[1] - y); }
+      else if (p.k === 'switch') { // anywhere on the yellow plate will do
+        var l = T.lever(p), out = (x - l.x) * l.nx + (y - l.y) * l.ny, side = Math.abs((x - l.x) * l.ny - (y - l.y) * l.nx); if (out > 0.42 && out < 2.5) d = Math.max(side, out - 1.7);
+      }
+      if (d < bd) { bd = d; best = p; }
+    });
+    return best;
+  }
+  function ways(p) { var idx = network().idx, l = [0, 1, 2, 3].filter(function (i) { return T.mate(idx, p, i); }); return l.length > 1 ? l : [0, 1, 2, 3]; }
+  function setWay(p, v) {
+    if (p.k === 'switch') { if ((p.sw || 0) === v) return false; p.sw = v; } else { if (p.out === v) return false; p.out = v; }
+    Sound.play('clunk'); var q = knobAt(p); stars(q[0], q[1], 6); save(); return true;
+  }
+  function nextWay(p) { if (p.k === 'switch') { setWay(p, p.sw ? 0 : 1); return; } var l = ways(p), i = l.indexOf(p.out); setWay(p, l[(i + 1) % l.length]); }
+  function pull(f) {
+    var p = f.piece, x = wx(f.x), y = wy(f.y); looseCam = Math.max(looseCam, 0.8);
+    if (p.k === 'switch') {
+      var l = T.lever(p), v = Math.max(0, Math.min(1, (1.6 - (x - l.x) * l.nx - (y - l.y) * l.ny) / 0.75)); levers[p.id] = v;
+      if (p.sw ? v < 0.4 : v > 0.6) f.did = setWay(p, p.sw ? 0 : 1) || f.did;
+    } else {
+      var q = T.geo(p).paths[0], m = T.at(q, q.len / 2), a = wrap(Math.atan2(y - m[1], x - m[0]) - m[2]), best = null, bd = 9; levers[p.id] = a;
+      ways(p).forEach(function (i) { var d = Math.abs(wrap(A.PORT[i] + A.BESIDE - a)); if (d < bd) { bd = d; best = i; } });
+      if (bd < 0.6) f.did = setWay(p, best) || f.did;
+    }
+  }
   function turn(t) { if (t.cool > 0) return; t.dir = -t.dir; t.wait = 0.6; t.cool = 1.6; t.v = 0; if (t === chosenTrain) toot(t); }
   function near(p, d) { var m = T.centre(p); return trains.some(function (t) { return t.pos.some(function (a) { return Math.hypot(a[0] - m[0], a[1] - m[1]) < d; }); }); }
 
@@ -445,16 +488,12 @@
       if (k < 1) return true;
       stars(m[0], m[1], 5); dirty = true; return false;
     });
-    world.p.forEach(function (p) { // the points: arrows show which way the train will go
-      if (p.k !== 'switch') return;
-      var q = T.geo(p).paths[p.sw || 0];
-      for (var i = 0; i < 3; i++) { var a = T.at(q, 0.8 + i * 0.5); c.save(); c.translate(a[0], a[1]); c.rotate(a[2]); c.strokeStyle = '#22a04a'; c.lineWidth = 0.13; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(-0.1, -0.17); c.lineTo(0.08, 0); c.lineTo(-0.1, 0.17); c.stroke(); c.restore(); }
-    });
+    world.p.forEach(function (p) { if (p.k === 'switch' && !popping(p)) A.points(c, p, time); });
     world.p.forEach(function (p) {
       if (p.k === 'drawbridge' && !popping(p)) drawBridge(p);
       if (p.k !== 'turntable' || popping(p)) return;
       var s = spins[p.id], k = 0; if (s) { s.t -= dt; if (s.t <= 0) delete spins[p.id]; else { k = s.t / 1.3; k = k * k * (3 - 2 * k) * s.by; } }
-      local(c, p, function () { A.deck(c, -k); });
+      local(c, p, function () { A.deck(c, -k); }); if (!s) A.wayOut(c, p, time);
     });
     var open = T.openEnds(world.p, network().idx);
     open.forEach(function (e) {
@@ -472,6 +511,7 @@
       if (it.act > 0) { it.act = Math.max(0, it.act - dt * 1.3); if (!it.act) delete it.act; }
       var x = it.vx === undefined ? it.x : it.vx, y = it.vy === undefined ? it.y : it.vy; if (seen(x, y)) item(it, x, y);
     });
+    world.p.forEach(function (p) { if ((p.k === 'switch' || p.k === 'turntable') && !popping(p) && near2(p)) drawLever(p, dt); });
     bits = bits.filter(function (b) {
       b.life -= dt; if (b.life <= 0) return false;
       b.x += b.vx * dt; b.y += b.vy * dt; if (b.k === 'star') b.vy += 5 * dt; var k = b.life / b.max; c.globalAlpha = Math.min(1, k * (b.k === 'puff' ? 0.75 : 2));
@@ -484,7 +524,7 @@
     fingers.forEach(function (f) { if (f.lifted) drawHeld(f); });
   }
   function above(p, by) { A.stand(c, p, time, by); local(c, p, function () { A.over(c, p, time, by); }); }
-  function piece(p) { local(c, p, function () { A.under(c, p); }); A.track(c, p, function (x, y) { return A.wet(theme, x, y, 0.1); }); if (p.k !== 'hill') A.joints(c, p); if (p.k === 'turntable') local(c, p, function () { A.deck(c, 0); }); if (p.k === 'drawbridge') drawBridge(p); above(p, false); if (p.k === 'crane') drawCrane(p); if (CALLS[p.k] && p.id) drawCrowd(p); }
+  function piece(p) { local(c, p, function () { A.under(c, p); }); A.track(c, p, function (x, y) { return A.wet(theme, x, y, 0.1); }); if (p.k !== 'hill') A.joints(c, p); if (p.k === 'turntable') local(c, p, function () { A.deck(c, 0); }); if (p.k === 'switch') A.points(c, p, time); if (p.k === 'switch' || p.k === 'turntable') drawLever(p, 0); if (p.k === 'drawbridge') drawBridge(p); above(p, false); if (p.k === 'crane') drawCrane(p); if (CALLS[p.k] && p.id) drawCrowd(p); }
   function item(it, x, y) {
     var D = A.ITEMS[it.k], a = it.act || 0, up = Math.abs(Math.sin(a * Math.PI * 3)) * a * (D.pal ? 0.55 : 0.12), sq = 1 + Math.sin(a * 20) * a * 0.1;
     if (D.fly) up += 0.5 + Math.sin(time * 1.3 + it.x) * 0.15; if (D.water) up += Math.sin(time * 2 + it.x) * 0.04;
@@ -632,6 +672,7 @@
     if (screen === 'shed') { f.n = shedAt(f.x, f.y); f.kind = f.n >= 0 ? 'car' : 'none'; return; }
     var x = wx(f.x), y = wy(f.y), best = 0.75, i;
     f.kind = 'pan';
+    if ((f.piece = leverNear(x, y))) { f.kind = 'lever'; looseCam = Math.max(looseCam, 1.5); return; } // the sliders come first
     trains.forEach(function (t) { t.pos.forEach(function (a) { if (Math.hypot(a[0] - x, a[1] - y) < 0.95) { f.kind = 'train'; f.train = t; f.slot = t.slot; } }); });
     if (f.kind === 'train') return;
     for (i = 0; i < world.i.length; i++) { var it = world.i[i], D = A.ITEMS[it.k], h = D.h / 100 * BIG, up = D.fly ? 0.5 : 0, d = Math.max(Math.abs(it.x - x) / Math.max(0.6, D.r * BIG), Math.abs(it.y - up - h / 2 - y) / (h / 2 + 0.25)) * 0.74; if (d < best) { best = d; f.kind = 'item'; f.item = it; f.k = it.k; } }
@@ -643,10 +684,12 @@
     var f = fingers.get(e.pointerId); if (!f) return;
     f.x = e.clientX; f.y = e.clientY; idle = 0;
     if (!f.moved && Math.hypot(f.x - f.x0, f.y - f.y0) > R * 0.9) { f.moved = true; lift(f); }
+    if (f.kind === 'lever' && f.moved) pull(f);
     if (f.kind === 'pan' && f.moved && !held()) { cam.x = f.camX - (f.x - f.x0) / U; cam.y = f.camY - (f.y - f.y0) / U; clampCam(cam); camTo = null; looseCam = 4; }
     if (f.lifted) $('tray').classList.toggle('over', f.x > viewW());
   });
   function lift(f) {
+    if (f.kind === 'lever') return;
     if (f.kind === 'pan' || f.kind === 'none' || playing) { if (playing) f.kind = f.from === 'board' ? 'pan' : 'none'; return; }
     f.lifted = true; if (f.from === 'tray') { floater(f); return; }
     Sound.play('pick');
@@ -664,6 +707,7 @@
     var f = fingers.get(e.pointerId); if (!f) return;
     fingers.delete(e.pointerId); $('float').style.display = 'none'; $('tray').classList.remove('bin', 'over');
     if (!f.moved && !cancelled) { if (f.from === 'tray') tapTray(f); else tapBoard(f); return; }
+    if (f.kind === 'lever' && !cancelled && !f.did) nextWay(f.piece); // pulled the wrong way? It still works
     if (!f.lifted) return;
     if (cancelled) { if (f.before) { var o = JSON.parse(f.before); world.p = o.p; world.i = o.i; world.t = o.t; changed(true); } return; }
     var gone = f.x > W - TRAY * R;
@@ -703,6 +747,7 @@
       if (f.n >= 0) { var v = S.slots[shed.slot][f.n]; shed.sel = f.n; shed.hops[f.n] = 1; Sound.play({ steam: 'whistle', puffer: 'whistle', diesel: 'honk', express: 'honk', coach: 'giggle', coal: 'crunch', logs: 'knock', tanker: 'bubble', mixer: 'whoosh', zoo: 'munch', gifts: 'sparkle', icecream: 'music' }[v.t]); }
       return;
     }
+    if (f.kind === 'lever') { nextWay(f.piece); return; }
     if (f.kind === 'train') { chosenTrain = f.train; f.train.hop = 1; looseCam = 0; toot(f.train); driveIcons(); return; }
     if (f.kind === 'item') { f.item.act = 1; Sound.play(A.ITEMS[f.item.k].snd); return; }
     if (f.kind === 'track') { tapPiece(f.piece); return; }
@@ -710,7 +755,7 @@
   }
   function tapPiece(p) {
     var m = T.centre(p);
-    if (p.k === 'switch') { p.sw = p.sw ? 0 : 1; Sound.play('click'); stars(m[0], m[1], 4); save(); return; }
+    if (p.k === 'switch') { nextWay(p); return; }
     if (p.k === 'turntable') { if (!spins[p.id]) spins[p.id] = { t: 1.3, by: Math.PI }; Sound.play('ratchet'); return; }
     if (p.k === 'drawbridge') { if (!liftBridge(p)) Sound.play('ding'); return; }
     if (p.k === 'shed' && !playing) { openShed(chosenTrain ? chosenTrain.slot : 0); return; }
@@ -729,7 +774,7 @@
   function press(id, fn) { $(id).addEventListener('pointerdown', function (e) { e.preventDefault(); Sound.start(); idle = 0; hideHand(); fn(e); }); }
   function show(s) { screen = s; body.className = s + (playing ? ' play' : ''); fingers.clear(); bits = []; tray(); }
   function openWorld(n) {
-    world = S.worlds[n]; S.cur = n; theme = WORLDS[n]; playing = false; tab = 0; past = []; pops = []; gates = {}; cranes = {}; walkers = []; spins = {}; $('undo').classList.add('off');
+    world = S.worlds[n]; S.cur = n; theme = WORLDS[n]; playing = false; tab = 0; past = []; pops = []; gates = {}; cranes = {}; walkers = []; levers = {}; spins = {}; $('undo').classList.add('off');
     nextId = 1 + world.p.reduce(function (a, p) { return Math.max(a, p.id); }, 0); lastId = nextId - 1;
     show('world'); cam = clampCam({ x: 26, y: 9 }); camTo = null; changed(true);
     if (trains[0]) { cam.x = trains[0].pos[0][0]; cam.y = trains[0].pos[0][1]; clampCam(cam); }
@@ -770,7 +815,7 @@
       cv.width = Math.round(15 * R * px); cv.height = Math.round(12.4 * R * px); k = cv.width / 17;
       var at = w.p.length ? T.centre(w.p[0]) : [27, 9], ox = Math.max(0, Math.min(T.W - 17, at[0] - 8.5)), oy = Math.max(0, Math.min(T.H - 14.1, at[1] - 5.5));
       var big = document.createElement('canvas'); big.width = T.W * k; big.height = T.H * k; var q = big.getContext('2d'); q.scale(k, k); A.terrain(q, th); bake(big, th, w.p, k);
-      w.p.forEach(function (p) { A.stand(q, p, 0, false); local(q, p, function () { if (p.k === 'turntable') A.deck(q, 0); if (p.k === 'drawbridge') A.leaves(q, T.geo(p).paths[0].len * 50, 0, 0); if (p.k === 'crane') A.boom(q, p.side || 1, 0, 0, ''); A.over(q, p, 0, false); }); });
+      w.p.forEach(function (p) { if (p.k === 'switch') { A.points(q, p, 0); A.slider(q, p, p.sw ? 1 : 0, 0); } A.stand(q, p, 0, false); local(q, p, function () { if (p.k === 'turntable') A.deck(q, 0); if (p.k === 'drawbridge') A.leaves(q, T.geo(p).paths[0].len * 50, 0, 0); if (p.k === 'crane') A.boom(q, p.side || 1, 0, 0, ''); A.over(q, p, 0, false); }); });
       w.i.forEach(function (it) { q.save(); q.translate(it.x, it.y); q.scale(0.01 * BIG, 0.01 * BIG); A.ITEMS[it.k].draw(q, th); if (A.ITEMS[it.k].live) A.ITEMS[it.k].live(q, 0.4, 0); q.restore(); });
       g.drawImage(big, -ox * k, -oy * k); b.appendChild(cv);
       if (!w.p.length) [['tree', 'cow', 'barn'], ['pine', 'dog', 'lighthouse'], ['tent', 'duck', 'balloon']][n].forEach(function (f, i) { // nothing built yet: show what lives here
@@ -836,6 +881,6 @@
   // The Android back gesture steps back a screen. On the home screen it does nothing, so little hands stay in the game.
   window.onBack = function () { if (screen === 'shed') leaveShed(false); else if (playing) setPlay(false); else if (screen === 'world') goHome(); };
   window.onSleep = function (s) { if (s) saveNow(); Sound.sleep(s); };
-  window.tiny = { step: function () { trains.forEach(function (t) { runTrain(t, 1 / 40); }); machines(1 / 40); }, lift: function (id) { return liftBridge(network().get(id)); }, opened: function (id) { return opened(network().get(id)); }, state: function () { return { screen: screen, playing: playing, world: world, trains: trains, cam: cam, sx: sx, sy: sy, open: world ? T.openEnds(world.p).length : 0 }; } };
+  window.tiny = { step: function () { trains.forEach(function (t) { runTrain(t, 1 / 40); }); machines(1 / 40); }, knob: function (id) { var q = knobAt(network().get(id)); return [sx(q[0]), sy(q[1])]; }, lift: function (id) { return liftBridge(network().get(id)); }, opened: function (id) { return opened(network().get(id)); }, state: function () { return { screen: screen, playing: playing, world: world, trains: trains, cam: cam, sx: sx, sy: sy, open: world ? T.openEnds(world.p).length : 0 }; } };
   Sound.set(S.sound); soundIcon(); resize(); requestAnimationFrame(frame);
 })();

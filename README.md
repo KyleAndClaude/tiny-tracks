@@ -8,13 +8,14 @@ There is nothing to read, nothing to lose and no way to get stuck.
 
 - **Build:** drag a piece to the railway and it clicks on. A curve bends whichever way the finger goes. Tapping a piece adds it to the end of the track, so four taps on the curve make a circle.
 - **The bear helps:** tap him and he finishes the track, or builds a new one on an empty map.
-- **Play:** the green button sets the trains off. Tap a train to hear its whistle, tap the points to switch them, and tap animals and buildings to see what they do.
+- **Play:** the green button sets the trains off. Tap a train to hear its whistle, and tap animals and buildings to see what they do.
 - **Places to stop:** three kinds of station, a police station, a fire station and a train shed. Each has its own sound, and trains call at all of them.
 - **Passengers:** people wait on the platforms. When a train stops, some get off and some get on, and they ride to another station.
 - **Crane:** it lifts a crate onto a wagon, or takes one off if the train already has one.
 - **Drawbridge:** it opens now and then for a boat, or when tapped. Trains wait until it is down.
 - **Hill:** trains go slowly up and quickly down.
-- **Turntable:** the engine drives on, is turned round, and leaves by a different track each time.
+- **Points:** pull the red slider across to choose the way. Green arrows show the open route, and a red bar marks the closed one.
+- **Turntable:** the engine drives on, is turned round, and leaves by a different track each time. Pull the red knob round the ring to choose the way out.
 - **Water is fine:** track laid over water turns into a bridge.
 - **Workshop:** the hammer and spanner, or a tap on a train shed, open the workshop, with 4 engines, 8 wagons and paint. There are three trains to keep.
 - **Three places:** meadow, snow and beach. Each keeps its own railway, saved automatically.

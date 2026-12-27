@@ -56,6 +56,7 @@
     creak: function () { for (var i = 0; i < 6; i++) { hiss(700, 5, i * 0.14, 0.07, 0.5); tone('sawtooth', 95 + i * 6, i * 0.14, 0.09, 0.05); } },
     winch: function () { for (var i = 0; i < 8; i++) tone('triangle', 260 + i * 22, i * 0.1, 0.09, 0.14); }, thunk: function () { tone('sine', 190, 0, 0.16, 0.6, 80); hiss(500, 1, 0, 0.09, 0.6); },
     step: function () { [0, 0.15, 0.3, 0.45].forEach(function (t, i) { tone('sine', i % 2 ? 420 : 350, t, 0.06, 0.18, 260); }); },
+    clunk: function () { hiss(1100, 2, 0, 0.06, 0.8); tone('square', 150, 0, 0.07, 0.16, 90); tone('sine', 700, 0.09, 0.2, 0.25, 880); },
     ratchet: function () { for (var i = 0; i < 9; i++) { hiss(1500, 4, i * 0.13, 0.04, 0.6); tone('square', 120, i * 0.13, 0.04, 0.08, 90); } },
     hammer: function () { [0, 0.24, 0.48, 0.95, 1.19].forEach(function (t) { tone('triangle', 1250, t, 0.12, 0.2, 1100); hiss(2600, 5, t, 0.05, 0.4); }); },
     giggle: function () { [0, 0.13, 0.26, 0.4].forEach(function (t, i) { tone('triangle', 640 + (i % 2) * 130, t, 0.11, 0.28, 820, 0.02); }); },

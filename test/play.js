@@ -120,6 +120,23 @@ const url = 'file://' + path.resolve(__dirname, '../assets/index.html'), shots =
       assert.ok(r.on > 4 && r.loads > 2 && r.unloads > 2 && r.lifts > 3 && r.waited > 20, 'everything happened'); assert.equal(r.onOpenBridge, 0, 'no train drives onto an open bridge');
       assert.equal(r.lost, 0, 'nobody disappears'); assert.ok(r.up < 2.2 && r.down > 4 && r.big > 1.2, 'slow up, quick down');
     }),
+    run('red sliders choose the way, while building and while trains run', HD8, async t => {
+      await t.tap('.card'); await t.wait(300);
+      await t.p.evaluate(() => {
+        const w = tiny.state().world, tt = { k: 'turntable', x: 27, y: 7, h: 0, side: 1 }, e = Track.ends(tt), l = [...Track.lay(18, 7, 0, ['straight', 'switch+', 'straight']), tt, ...Track.lay(e[1].x, e[1].y, 0, ['straight']), ...Track.lay(e[2].x, e[2].y, 2, ['straight', 'curve+', 'straight']), ...Track.lay(e[3].x, e[3].y, 6, ['short'])];
+        l.forEach((p, i) => { p.id = i + 1; w.p.push(p); }); onBack();
+      });
+      await t.wait(200); await t.tap('.card'); await t.wait(300);
+      const knob = id => t.p.evaluate(id => tiny.knob(id), id), get = (id, k) => t.p.evaluate(([id, k]) => tiny.state().world.p.find(p => p.id === id)[k], [id, k]);
+      let a = await knob(2); await t.pic('slider0'); await t.drag(a, [a[0], a[1] + 45]); assert.equal(await get(2, 'sw'), 1, 'push in for the curve');
+      a = await knob(2); await t.pic('slider1'); await t.drag(a, [a[0], a[1] - 45]); assert.equal(await get(2, 'sw'), 0, 'pull out for straight on');
+      a = await knob(2); await t.drag(a, [a[0] + 40, a[1] - 30]); assert.equal(await get(2, 'sw'), 1, 'a clumsy pull works too');
+      await t.tapAt(...await knob(2)); assert.equal(await get(2, 'sw'), 0, 'so does a tap'); assert.equal((await t.state()).n, 9, 'and it never picks up the track');
+      a = await knob(4); await t.down(1, ...a); await t.move(1, a[0] - 130, a[1] + 10); await t.pic('slider2'); await t.up(1); assert.equal(await get(4, 'out'), 2);
+      await t.tap('[data-tab="5"]'); await t.tap('.cell >> nth=1'); await t.wait(200); await t.tap('#big'); await t.wait(900);
+      const before = await get(2, 'sw') || 0; a = await knob(2); await t.tapAt(...a); assert.equal(await get(2, 'sw'), 1 - before, 'it works while the train runs'); await t.wait(200); await t.pic('slider3');
+      await t.p.evaluate(() => onBack()); await t.p.evaluate(() => onBack()); await t.wait(200); await t.p.reload(); await t.wait(300); await t.tap('.card'); await t.wait(200); assert.equal(await get(4, 'out'), 2, 'the choice is saved');
+    }),
     run('every piece and toy can be added by tapping', HD8, async t => {
       await t.tap('.card'); await t.wait(300);
       for (const k of ['station', 'crossing', 'tunnel', 'wash', 'crane', 'hill', 'drawbridge']) { await t.tap(`[data-tab="${/crossing|hill|draw/.test(k) ? 0 : 1}"]`); await t.tap(`[data-k=${k}]`); }

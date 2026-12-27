@@ -174,6 +174,43 @@
   // ---- track ----------------------------------------------------------------
   function off(pts, d) { return pts.map(function (p) { return [p[0] - Math.sin(p[2]) * d, p[1] + Math.cos(p[2]) * d]; }); }
   var WOOD = '#e9bd84', EDGE = '#a9713c', GROOVE = '#b07a45';
+  function wood(c, P) {
+    P.forEach(function (q) { stroke(c, q.pts, 0.8, EDGE); });
+    P.forEach(function (q) { stroke(c, q.pts, 0.72, WOOD); stroke(c, off(q.pts, -0.31), 0.05, '#f7d9ac'); });
+    P.forEach(function (q) {
+      [-0.19, 0.19].forEach(function (d) { stroke(c, off(q.pts, d), 0.1, GROOVE); stroke(c, off(q.pts, d + 0.055), 0.025, '#fbe3bd'); });
+    });
+  }
+  // ---- choosing the way ----
+  function chevron(c, a, size) {
+    c.save(); c.translate(a[0], a[1]); c.rotate(a[2]); c.lineCap = c.lineJoin = 'round';
+    [[0.21, '#fff'], [0.13, '#1fa84a']].forEach(function (w) { stroke(c, [[-0.1 * size, -0.2 * size], [0.1 * size, 0], [-0.1 * size, 0.2 * size]], w[0] * size, w[1]); }); c.restore();
+  }
+  function flow(c, q, from, to, t) { for (var i = 0, gap = 0.62; from + i * gap < to; i++) { var s = from + (i * gap + (t * 0.7) % gap); if (s < to) chevron(c, T.at(q, s), 1); } }
+  // Points: the open way lies on top with arrows running along it. The other way is dimmed, with a red bar.
+  function points(c, p, t) {
+    var P = T.geo(p).paths, on = P[p.sw ? 1 : 0], no = P[p.sw ? 0 : 1], far = no.pts.filter(function (a) { return Math.hypot(a[0] - p.x, a[1] - p.y) > 0.7; });
+    stroke(c, far, 0.8, 'rgba(70,45,25,.45)');
+    wood(c, [on]); flow(c, on, 0.3, on.len - 0.1, t);
+    var b = T.at(no, no.len - 0.32); c.save(); c.translate(b[0], b[1]); c.rotate(b[2]); box(c, -0.12, -0.42, 0.24, 0.84, 0.08, '#fff'); box(c, -0.08, -0.38, 0.16, 0.76, 0.06, '#e8443a'); c.restore();
+  }
+  function knob(c, x, y, r, glow) {
+    if (glow) dot(c, x, y, r + 0.12 + glow * 0.12, 'rgba(255,240,120,.7)');
+    dot(c, x + 0.03, y + 0.1, r, 'rgba(0,0,0,.28)'); dot(c, x, y, r, '#b3261d'); dot(c, x, y - 0.03, r * 0.88, '#f0453a'); dot(c, x - r * 0.28, y - r * 0.34, r * 0.3, 'rgba(255,255,255,.75)', r * 0.2);
+  }
+  // The slider for the points. v = 1 is pushed in, towards the curve. v = 0 is pulled out, for straight on.
+  function slider(c, p, v, glow) {
+    var l = T.lever(p), k = 1.6 - v * 0.75; c.save(); c.translate(l.x, l.y); c.rotate(Math.atan2(l.ny, l.nx));
+    box(c, 0.46, -0.4, 1.56, 0.9, 0.3, 'rgba(20,30,20,.25)'); box(c, 0.45, -0.44, 1.56, 0.88, 0.3, '#454b59'); box(c, 0.52, -0.37, 1.42, 0.74, 0.25, '#ffd02e'); box(c, 0.66, -0.12, 1.14, 0.24, 0.12, '#454b59');
+    box(c, 0.3, -0.07, k - 0.3, 0.14, 0.05, '#dfe4ec'); c.restore(); knob(c, l.x + l.nx * k, l.y + l.ny * k, 0.4, glow);
+  }
+  // The turntable's knob runs round a ring. Angles are in the piece's own frame.
+  var RING = 2.08, PORT = [Math.PI, 0, Math.PI / 2, -Math.PI / 2], BESIDE = 0.46;
+  function dial(p, a) { var q = T.geo(p).paths[0], m = T.at(q, q.len / 2); return [m[0] + Math.cos(m[2] + a) * RING, m[1] + Math.sin(m[2] + a) * RING, m[2]]; }
+  function wayOut(c, p, t) { // arrows leaving by the chosen connector
+    if (p.out === undefined) return; var P = T.geo(p).paths, q = P[p.out > 1 ? 1 : 0], m = T.at(q, q.len / 2), e = T.ends(p)[p.out], a = Math.atan2(e.y - m[1], e.x - m[0]);
+    for (var i = 0; i < 3; i++) { var d = 0.75 + i * 0.45 + (t * 0.7) % 0.45; if (d < 1.95) chevron(c, [m[0] + Math.cos(a) * d, m[1] + Math.sin(a) * d, a], 1.1); }
+  }
   // A drawbridge only has fixed track at its two ends. The middle is drawn live, by leaves().
   var BANK = 0.55;
   function banks(q) { return [[0, BANK], [q.len - BANK, q.len]].map(function (e) { return { pts: [T.at(q, e[0]), T.at(q, (e[0] + e[1]) / 2), T.at(q, e[1])] }; }); }
@@ -204,11 +241,7 @@
         stroke(c, off(q.pts, -0.53), 0.05, shade(col, 0.5));
       }
     });
-    P.forEach(function (q) { stroke(c, q.pts, 0.8, EDGE); });
-    P.forEach(function (q) { stroke(c, q.pts, 0.72, WOOD); stroke(c, off(q.pts, -0.31), 0.05, '#f7d9ac'); });
-    P.forEach(function (q) {
-      [-0.19, 0.19].forEach(function (d) { stroke(c, off(q.pts, d), 0.1, GROOVE); stroke(c, off(q.pts, d + 0.055), 0.025, '#fbe3bd'); });
-    });
+    wood(c, P);
   }
   // The little jigsaw knobs, drawn after all the wood so neighbours do not hide them.
   function joints(c, p) {
@@ -239,7 +272,7 @@
       var L = T.geo(p).paths[0].len * 50; c.beginPath(); c.ellipse(5, 12, L * 0.93, 142, 0, 0, 7); c.fillStyle = 'rgba(20,40,20,.2)'; c.fill();
       [[1, '#6fb446'], [0.8, '#7fc650'], [0.58, '#92d65e'], [0.34, '#a8e572']].forEach(function (k) { c.beginPath(); c.ellipse(0, 0, L * 0.92 * k[0], 138 * k[0], 0, 0, 7); c.fillStyle = k[1]; c.fill(); });
       [[-0.5, 84, '#ff7eb6'], [0.35, -96, '#fff'], [0.55, 70, '#ffd02e'], [-0.3, -100, '#ffd02e'], [0.05, 112, '#fff']].forEach(function (f) { for (var j = 0; j < 5; j++) dot(c, f[0] * L + Math.cos(j * 1.257) * 6, f[1] + Math.sin(j * 1.257) * 6, 4.5, f[2]); dot(c, f[0] * L, f[1], 4, '#f59a1c'); });
-    } else if (p.k === 'turntable') { dot(c, 5, 12, 178, 'rgba(20,40,20,.22)'); dot(c, 0, 0, 176, '#8b93a1'); dot(c, 0, 0, 168, '#5b6372');
+    } else if (p.k === 'turntable') { dot(c, 5, 12, 226, 'rgba(20,40,20,.2)'); dot(c, 0, 0, 225, '#454b59'); dot(c, 0, 0, 219, '#ffd02e'); c.lineWidth = 20; c.strokeStyle = '#454b59'; c.beginPath(); c.arc(0, 0, 208, 0, 7); c.stroke(); dot(c, 0, 0, 176, '#8b93a1'); dot(c, 0, 0, 168, '#5b6372');
     } else if (p.k === 'shed') { box(c, -138, -92, 276, 184, 10, '#6d7480'); box(c, -132, -86, 264, 172, 8, '#9aa3b0');
     } else if (p.k === 'wash') { box(c, -100, -78, 200, 156, 16, '#7fb7d8'); box(c, -92, -70, 184, 140, 12, '#a9d8f0'); }
   }
@@ -477,17 +510,19 @@
     if (T.KINDS[k]) {
       var p = { k: k, x: 0, y: 0, h: k === 'curve' || k === 'bend' ? 7 : 0, side: 1 }, g = T.geo(p), x0 = 9, x1 = -9, y0 = 9, y1 = -9;
       g.paths.forEach(function (q) { q.pts.forEach(function (a) { x0 = Math.min(x0, a[0]); x1 = Math.max(x1, a[0]); y0 = Math.min(y0, a[1]); y1 = Math.max(y1, a[1]); }); });
-      var z = S / ({ station: 3.7, crossing: 4.9, tunnel: 3.6, wash: 3.6, short: 2.5, bend: 2.9, curve: 4.9, turntable: 4.3, shed: 3.4, grand: 3.3, halt: 3.3, police: 3.3, fire: 3.3, crane: 3.4, drawbridge: 4.1, hill: 6.3 }[k] || 3.7), m = T.at(g.paths[0], g.paths[0].len / 2), up = STANDS[k];
+      var z = S / ({ station: 3.7, crossing: 4.9, tunnel: 3.6, wash: 3.6, short: 2.5, bend: 2.9, curve: 4.9, turntable: 4.9, 'switch': 4, shed: 3.4, grand: 3.3, halt: 3.3, police: 3.3, fire: 3.3, crane: 3.4, drawbridge: 4.1, hill: 6.3 }[k] || 3.7), m = T.at(g.paths[0], g.paths[0].len / 2), up = STANDS[k];
       if (up) p.side = -1;
-      c.scale(z, z); c.translate(-(x0 + x1) / 2, -(y0 + y1) / 2 - (k === 'station' || k === 'crane' ? 0.6 : 0) + (up ? 0.15 + up.h / 200 : 0));
+      c.scale(z, z); c.translate(-(x0 + x1) / 2, -(y0 + y1) / 2 - (k === 'station' || k === 'crane' ? 0.6 : 0) + (k === 'switch' ? 0.7 : 0) + (up ? 0.15 + up.h / 200 : 0));
       c.save(); c.translate(m[0], m[1]); c.scale(0.01, 0.01); under(c, p); c.restore();
       track(c, p); if (k !== 'hill') joints(c, p);
       stand(c, p, 0.3, false);
+      if (k === 'switch') { points(c, p, 0); slider(c, p, 0, 0); }
+      if (k === 'turntable') { var kn = dial(p, Math.PI / 4); knob(c, kn[0], kn[1], 0.5, 0); }
       c.translate(m[0], m[1]); c.scale(0.01, 0.01); if (k === 'turntable') deck(c, 0); if (k === 'drawbridge') { leaves(c, 150, 0.6, 0); } if (k === 'crane') boom(c, 1, 0.55, 1, '#2f7fe0'); over(c, p, 0.3, false);
     } else if (ITEMS[k]) { var it = ITEMS[k], f = S * 0.86 / Math.max(it.h, it.w || 0, 95); c.translate(0, it.h * f / 2); c.scale(f, f); it.draw(c); if (it.live) it.live(c, 0.4, 0); }
     else { var d = def(k), e = S * 0.88 / d.len; c.translate(0, S * 0.3); c.scale(e, e); side(c, k, col || d.col, 0.4); }
     c.restore();
   }
   root.Art = { shade: shade, rr: rr, box: box, dot: dot, poly: poly, stroke: stroke, ENGINES: ENGINES, WAGONS: WAGONS, PAINTS: PAINTS, def: def, side: side, top: top,
-    track: track, joints: joints, under: under, over: over, deck: deck, crate: crate, boom: boom, leaves: leaves, skiff: skiff, raise: raise, passenger: passenger, PEOPLE: PEOPLE, STANDS: STANDS, stand: stand, standAt: standAt, ITEMS: ITEMS, THEMES: THEMES, wet: wet, terrain: terrain, icon: icon };
+    track: track, joints: joints, points: points, slider: slider, knob: knob, dial: dial, wayOut: wayOut, PORT: PORT, BESIDE: BESIDE, under: under, over: over, deck: deck, crate: crate, boom: boom, leaves: leaves, skiff: skiff, raise: raise, passenger: passenger, PEOPLE: PEOPLE, STANDS: STANDS, stand: stand, standAt: standAt, ITEMS: ITEMS, THEMES: THEMES, wet: wet, terrain: terrain, icon: icon };
 })(this);
