@@ -11,7 +11,7 @@
   function fresh() {
     function scene(l) { return { p: [], t: [], i: l.map(function (a) { return { k: a[0], x: a[1], y: a[2] }; }) }; }
     return {
-      sound: true, speed: 1,
+      sound: true, speed: 1, zoom: true,
       slots: [
         [{ t: 'steam', c: '#2fa84f' }, { t: 'coal', c: '#4a5568' }, { t: 'coach', c: '#e8443a' }, { t: 'zoo', c: '#2fa84f' }],
         [{ t: 'puffer', c: '#2f7fe0' }, { t: 'tanker', c: '#f59a1c' }, { t: 'gifts', c: '#9b5de5' }],
@@ -37,7 +37,7 @@
 
   // ---- state ------------------------------------------------------------------
   var world = null, theme = 'meadow', screen = 'home', playing = false, trains = [], net = null, nextId = 1;
-  var W = 0, H = 0, R = 16, px = 1, U = 50, cam = { x: 26, y: 9 }, camTo = null;
+  var W = 0, H = 0, R = 16, px = 1, U = 50, cam = { x: 26, y: 9 }, camTo = null, zoom = 1, pinch = null, lead = null;
   var ground = document.createElement('canvas'), bg = document.createElement('canvas'), groundFor = '', dirty = true, PU = 50;
   var bits = [], pops = [], past = [], time = 0, tab = 0, lastSide = 1, lastId = 0, chosenTrain = null, idle = 0, taught = 0;
   var fingers = new Map(), sprites = {};
@@ -52,13 +52,15 @@
     q.x = hw * 2 > T.W ? T.W / 2 : Math.max(hw, Math.min(T.W - hw, q.x)); q.y = Math.max(hh, Math.min(T.H - hh, q.y));
     return q;
   }
+  // 1 is the normal size. Zoomed right out, the whole map just fills the screen.
+  function setZoom(z) { var u = Math.min(H / VIEW_H, W / 20); zoom = Math.max(H / T.H / u, W / T.W / u, Math.min(1.7, z)); U = u * zoom; }
   function resize() {
     W = window.innerWidth; H = window.innerHeight;
     R = Math.min(H / 37.5, W / 56); document.documentElement.style.fontSize = R + 'px';
     // Full sharpness is wasted effort on a small tablet, so cap the canvas size.
     px = Math.min(window.devicePixelRatio || 1, 1000 / H, 1800 / W); px = Math.max(px, 0.75);
     view.width = Math.round(W * px); view.height = Math.round(H * px);
-    U = Math.min(H / VIEW_H, W / 20); PU = Math.min(U * px, 90); sprites = {}; groundFor = ''; dirty = true;
+    var u = Math.min(H / VIEW_H, W / 20); PU = Math.min(u * px, 90); setZoom(zoom); sprites = {}; groundFor = ''; dirty = true;
     clampCam(cam);
     if (screen === 'home') cards();
     tray();
@@ -323,7 +325,7 @@
     return X.some(function (Q) { return Q.spans.some(function (q) { return Math.hypot(q.x - x, q.y - y) < 2.6 && ((q.over[a] && q.under[b] && !q.over[b] && !q.under[a]) || (q.over[b] && q.under[a] && !q.over[a] && !q.under[b])); }); });
   }
   function drawBridgeOver(b) { // drawn once, then kept as a picture until the track or the screen size changes
-    var z = U * px, k = b.pic;
+    var z = PU, k = b.pic; // zooming only stretches the picture
     if (!k || k.z !== z) {
       var x = b.pts.concat.apply(b.pts, b.below.map(function (q) { return q.pts; })), x0 = 99, y0 = 99, x1 = -99, y1 = -99, cv = document.createElement('canvas'), g;
       x.forEach(function (a) { x0 = Math.min(x0, a[0]); x1 = Math.max(x1, a[0]); y0 = Math.min(y0, a[1]); y1 = Math.max(y1, a[1]); }); x0 -= 1; y0 -= 1;
@@ -467,8 +469,9 @@
   function knobAt(p) { // where to touch it, on the map
     if (p.k === 'turntable') return A.dial(p, rest(p)); var l = T.lever(p), k = 1.6 - rest(p) * 0.75; return [l.x + l.nx * k, l.y + l.ny * k];
   }
+  function reach() { return Math.min(1.6, Math.max(1, 1 / zoom)); } // zoomed out, things are small, so touches reach further
   function leverNear(x, y) {
-    var best = null, bd = 0.85;
+    var best = null, bd = 0.85 * reach();
     world.p.forEach(function (p) {
       var d = 9, k;
       if (p.k === 'turntable') { k = knobAt(p); d = Math.hypot(k[0] - x, k[1] - y); }
@@ -710,26 +713,44 @@
   view.addEventListener('pointerdown', function (e) {
     e.preventDefault(); Sound.start(); idle = 0; hideHand();
     if (screen === 'home') return;
-    var f = { id: e.pointerId, from: 'board', x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, camX: cam.x, camY: cam.y }; fingers.set(e.pointerId, f);
+    var f = { id: e.pointerId, from: 'board', x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: Date.now() }; fingers.set(e.pointerId, f);
     if (screen === 'shed') { f.n = shedAt(f.x, f.y); f.kind = f.n >= 0 ? 'car' : 'none'; return; }
     var x = wx(f.x), y = wy(f.y), best = 0.75, i;
     f.kind = 'pan';
     if ((f.piece = leverNear(x, y))) { f.kind = 'lever'; return; } // the sliders come first
-    trains.forEach(function (t) { t.pos.forEach(function (a) { if (Math.hypot(a[0] - x, a[1] - y) < 0.95) { f.kind = 'train'; f.train = t; f.slot = t.slot; } }); });
+    trains.forEach(function (t) { t.pos.forEach(function (a) { if (Math.hypot(a[0] - x, a[1] - y) < 0.95 * reach()) { f.kind = 'train'; f.train = t; f.slot = t.slot; } }); });
     if (f.kind === 'train') return;
     for (i = 0; i < world.i.length; i++) { var it = world.i[i], D = A.ITEMS[it.k], h = D.h / 100 * BIG, up = D.fly ? 0.5 : 0, d = Math.max(Math.abs(it.x - x) / Math.max(0.6, D.r * BIG), Math.abs(it.y - up - h / 2 - y) / (h / 2 + 0.25)) * 0.74; if (d < best) { best = d; f.kind = 'item'; f.item = it; f.k = it.k; } }
     if (f.kind === 'item') return;
-    var n = world.p.length && T.nearest(world.p, x, y); if (n && n.d < 0.75 && n.p.k !== 'turntable') { f.kind = 'track'; f.piece = n.p; f.k = n.p.k; f.h = n.p.h; f.side = n.p.side || 1; }
+    var n = world.p.length && T.nearest(world.p, x, y); if (n && n.d < 0.75 * reach() && n.p.k !== 'turntable') { f.kind = 'track'; f.piece = n.p; f.k = n.p.k; f.h = n.p.h; f.side = n.p.side || 1; }
     else { var st = world.p.filter(function (p) { return beside(p, x, y, 0.3); })[0] || (n && n.d < 0.75 && n.p); if (st) { f.kind = 'track'; f.piece = st; f.k = st.k; f.h = st.h; f.side = st.side || 1; } }
   });
   window.addEventListener('pointermove', function (e) {
     var f = fingers.get(e.pointerId); if (!f) return;
     f.x = e.clientX; f.y = e.clientY; idle = 0;
-    if (!f.moved && Math.hypot(f.x - f.x0, f.y - f.y0) > R * 0.9) { f.moved = true; lift(f); }
+    if (pinch && (f === pinch.a || f === pinch.b)) { doPinch(); return; }
+    if (!f.moved && Math.hypot(f.x - f.x0, f.y - f.y0) > R * 0.9) { f.moved = true; if (startPinch(f)) return; lift(f); }
     if (f.kind === 'lever' && f.moved) pull(f);
-    if (f.kind === 'pan' && f.moved && !held()) { cam.x = f.camX - (f.x - f.x0) / U; cam.y = f.camY - (f.y - f.y0) / U; clampCam(cam); camTo = null; }
+    if (f.kind === 'pan' && f.moved && !held()) {
+      if (startPinch(f)) return;
+      if (!lead || fingers.get(lead.id) !== lead || lead.kind !== 'pan') { lead = f; anchor(f); } // only one finger moves the map, or two would pull it to and fro
+      if (f === lead) { cam.x = f.camX - (f.x - f.panX) / U; cam.y = f.camY - (f.y - f.panY) / U; clampCam(cam); camTo = null; }
+    }
     if (f.lifted) $('tray').classList.toggle('over', f.x > viewW());
   });
+  function anchor(f) { f.panX = f.x; f.panY = f.y; f.camX = cam.x; f.camY = cam.y; }
+  // Two fingers put down together, or two that are both dragging the map. A palm that just rests there does not count.
+  function startPinch(f) {
+    if (S.zoom === false || screen !== 'world' || pinch || held() || f.from !== 'board' || f.kind === 'lever') return false;
+    var o = null; fingers.forEach(function (g) { if (g !== f && g.from === 'board' && g.kind !== 'lever' && (Math.abs(g.at - f.at) < 300 || (g.kind === 'pan' && g.moved && f.kind === 'pan'))) o = g; });
+    if (!o) return false;
+    o.moved = f.moved = true; o.kind = f.kind = 'pan'; var mx = (o.x + f.x) / 2, my = (o.y + f.y) / 2;
+    pinch = { a: f, b: o, d: Math.max(4 * R, Math.hypot(o.x - f.x, o.y - f.y)), z: zoom, x: wx(mx), y: wy(my) }; return true;
+  }
+  function doPinch() { // the spot between the fingers stays between the fingers
+    var a = pinch.a, b = pinch.b, z = pinch.z * Math.max(4 * R, Math.hypot(a.x - b.x, a.y - b.y)) / pinch.d;
+    setZoom(Math.abs(z - 1) < 0.06 ? 1 : z); cam.x = pinch.x - ((a.x + b.x) / 2 - viewW() / 2) / U; cam.y = pinch.y - ((a.y + b.y) / 2 - H / 2) / U; clampCam(cam); camTo = null;
+  }
   function lift(f) {
     if (f.kind === 'lever') return;
     if (f.kind === 'pan' || f.kind === 'none' || playing) { if (playing) f.kind = f.from === 'board' ? 'pan' : 'none'; return; }
@@ -747,7 +768,8 @@
   }
   function letGo(e, cancelled) {
     var f = fingers.get(e.pointerId); if (!f) return;
-    fingers.delete(e.pointerId); $('float').style.display = 'none'; $('tray').classList.remove('bin', 'over');
+    fingers.delete(e.pointerId); if (pinch && (f === pinch.a || f === pinch.b)) { lead = pinch.a === f ? pinch.b : pinch.a; anchor(lead); pinch = null; return; } // the other finger carries on dragging
+    $('float').style.display = 'none'; $('tray').classList.remove('bin', 'over');
     if (!f.moved && !cancelled) { if (f.from === 'tray') tapTray(f); else tapBoard(f); return; }
     if (f.kind === 'lever' && !cancelled && !f.did) nextWay(f.piece); // pulled the wrong way? It still works
     if (!f.lifted) return;
@@ -814,16 +836,16 @@
 
   // ---- buttons and screens ----------------------------------------------------------------------------------------
   function press(id, fn) { $(id).addEventListener('pointerdown', function (e) { e.preventDefault(); Sound.start(); idle = 0; hideHand(); fn(e); }); }
-  function show(s) { screen = s; body.className = s + (playing ? ' play' : ''); fingers.clear(); bits = []; tray(); }
+  function show(s) { screen = s; body.className = s + (playing ? ' play' : ''); fingers.clear(); pinch = null; bits = []; tray(); }
   function openWorld(n) {
     world = S.worlds[n]; S.cur = n; theme = WORLDS[n]; playing = false; tab = 0; past = []; pops = []; gates = {}; cranes = {}; walkers = []; levers = {}; spins = {}; $('undo').classList.add('off');
     nextId = 1 + world.p.reduce(function (a, p) { return Math.max(a, p.id); }, 0); lastId = nextId - 1;
-    show('world'); cam = clampCam({ x: 26, y: 9 }); camTo = null; changed(true);
+    setZoom(1); show('world'); cam = clampCam({ x: 26, y: 9 }); camTo = null; changed(true);
     if (trains[0]) { cam.x = trains[0].pos[0][0]; cam.y = trains[0].pos[0][1]; clampCam(cam); }
   }
   function setPlay(v) {
     if (v && !trains.length) { sendTrain(0); }
-    var was = viewW(); playing = v; cam.x += (viewW() - was) / 2 / U; clampCam(cam); camTo = null; // the menu slides away, but the map stays where it is
+    var was = viewW(); playing = v; cam.x += (viewW() - was) / 2 / U; camTo = clampCam({ x: cam.x, y: cam.y }); // the menu slides away, but the map stays where it is, or glides if it would show past the edge
     if (v) { chosenTrain = chosenTrain || trains[0]; var e = chosenTrain.pos[0], ex = sx(e[0]), ey = sy(e[1]); if (ex < 0 || ex > W || ey < 0 || ey > H) peek(e[0], e[1]); // only move if the train is out of sight
       trains.forEach(function (t) { t.off = false; t.wait = 0.4; }); toot(chosenTrain); } else { Sound.play('tap'); save(); }
     show('world'); driveIcons();
@@ -848,6 +870,11 @@
   press('toot', function () { chosenTrain.hop = 1; toot(chosenTrain); });
   press('slow', function () { S.speed = (S.speed + 1) % 3; Sound.play('tap'); driveIcons(); save(); });
   press('sound', function () { S.sound = !S.sound; Sound.set(S.sound); Sound.play('tap'); soundIcon(); saveNow(); });
+  function settings(open) { $('settings').className = open ? 'open' : ''; $('zoomSet').setAttribute('aria-checked', S.zoom !== false); }
+  press('cog', function () { Sound.play('tap'); settings(true); });
+  press('setDone', function () { Sound.play('tap'); settings(false); });
+  press('zoomSet', function () { S.zoom = S.zoom === false; Sound.play('tap'); settings(true); saveNow(); });
+  $('settings').addEventListener('pointerdown', function (e) { e.preventDefault(); if (e.target === $('settings')) settings(false); }); // a tap outside closes it
   var clearTimer = 0; // clearing takes a long press, so it cannot happen by accident
   press('clear', function () { $('clear').classList.add('held'); clearTimer = setTimeout(function () { $('clear').classList.remove('held'); clearTimer = 0; if (!world.p.length && !world.i.length) return; remember(); world.p.concat(world.i).forEach(function (o) { puffs(o.x, o.y); }); world.p = []; world.i = []; trains = []; Sound.play('poof'); changed(); }, 1250); });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (n) { $('clear').addEventListener(n, function () { clearTimeout(clearTimer); $('clear').classList.remove('held'); }); });
@@ -929,8 +956,8 @@
   window.addEventListener('resize', resize);
   window.addEventListener('pagehide', saveNow);
   // The Android back gesture steps back a screen. On the home screen it does nothing, so little hands stay in the game.
-  window.onBack = function () { if (screen === 'shed') leaveShed(false); else if (playing) setPlay(false); else if (screen === 'world') goHome(); };
+  window.onBack = function () { if ($('settings').className) settings(false); else if (screen === 'shed') leaveShed(false); else if (playing) setPlay(false); else if (screen === 'world') goHome(); };
   window.onSleep = function (s) { if (s) saveNow(); Sound.sleep(s); };
-  window.tiny = { step: function () { trains.forEach(function (t) { runTrain(t, 1 / 40); }); machines(1 / 40); }, knob: function (id) { var q = knobAt(network().get(id)); return [sx(q[0]), sy(q[1])]; }, lift: function (id) { return liftBridge(network().get(id)); }, opened: function (id) { return opened(network().get(id)); }, state: function () { return { slots: S.slots, bridges: world ? bridges() : [], screen: screen, playing: playing, world: world, trains: trains, cam: cam, sx: sx, sy: sy, open: world ? T.openEnds(world.p).length : 0 }; } };
+  window.tiny = { step: function () { trains.forEach(function (t) { runTrain(t, 1 / 40); }); machines(1 / 40); }, knob: function (id) { var q = knobAt(network().get(id)); return [sx(q[0]), sy(q[1])]; }, lift: function (id) { return liftBridge(network().get(id)); }, opened: function (id) { return opened(network().get(id)); }, state: function () { return { slots: S.slots, bridges: world ? bridges() : [], screen: screen, playing: playing, world: world, trains: trains, cam: cam, zoom: zoom, sx: sx, sy: sy, open: world ? T.openEnds(world.p).length : 0 }; } };
   Sound.set(S.sound); soundIcon(); resize(); requestAnimationFrame(frame);
 })();

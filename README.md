@@ -9,6 +9,7 @@ There is nothing to read, nothing to lose and no way to get stuck.
 - **Build:** drag a piece to the railway and it clicks on. A curve bends whichever way the finger goes. Tapping a piece adds it to the end of the track, so four taps on the curve make a circle.
 - **The bear helps:** tap him and he finishes the track, or builds a new one on an empty map.
 - **Play:** the green button sets the trains off. Tap a train to hear its whistle, and tap animals and buildings to see what they do. The map stays still while trains run; drag it to look around.
+- **Zoom:** pinch with two fingers to see the whole map or look closer. The cog on the first screen turns this off.
 - **Places to stop:** three kinds of station, a police station, a fire station and a train shed. Each has its own sound, and trains call at all of them.
 - **Passengers:** people wait on the platforms. When a train stops, some get off and some get on, and they ride to another station.
 - **Crane:** it lifts a crate onto a wagon, or takes one off if the train already has one.
@@ -27,7 +28,7 @@ To throw something away, drag it onto the tray. The blue arrow undoes. The broom
 
 - No adverts, purchases, accounts or internet use. The app asks for no Android permissions.
 - The Back gesture never leaves the app. To stop the Home gesture too, use Amazon Kids or your tablet's screen pinning.
-- The sound button is on the first screen.
+- The sound button and the settings cog are on the first screen.
 
 ### Install on a Fire tablet
 
