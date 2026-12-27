@@ -166,6 +166,11 @@ const url = 'file://' + path.resolve(__dirname, '../assets/index.html'), shots =
         await t.tap('#stopPlay'); await t.wait(400);
       }
     }),
+    ...[[960, 600], [1024, 600], [1280, 800], [1024, 768]].map(([w, h]) => run(`title screen fits, ${w}x${h}`, { width: w, height: h }, async t => {
+      const q = await t.p.evaluate(() => { const b = s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }; return { name: b('h1'), card: b('.card'), last: b('.card:last-child'), copy: b('#copy'), sound: b('#sound'), text: document.querySelector('#copy').textContent }; });
+      assert.equal(q.text, '\u00a9 Kyle Brown 2027'); assert.ok(q.name[1] >= 0 && q.name[3] <= q.card[1], 'the name is above the cards'); assert.ok(q.card[0] >= 0 && q.last[2] <= w); assert.ok(q.copy[3] <= h && q.copy[1] > q.card[3]);
+      assert.ok(q.sound[2] < w * 0.35, 'the sound button is clear of the message'); await t.pic(`title${w}x${h}`);
+    })),
     run('trains pass over and under each other, and the picture stays still', HD8, async t => {
       await t.tap('.card'); await t.wait(300);
       await t.p.evaluate(() => {

@@ -404,6 +404,44 @@
     });
     [P[0], P[P.length - 1]].forEach(function (a) { [-0.58, 0.58].forEach(function (d) { c.save(); c.translate(a[0] - Math.sin(a[2]) * d, a[1] + Math.cos(a[2]) * d); c.rotate(a[2]); box(c, -0.17, -0.17, 0.34, 0.34, 0.07, '#7d8594'); box(c, -0.13, -0.14, 0.26, 0.26, 0.05, '#e6e8ed'); c.restore(); }); });
   }
+  // ---- the name, spelt in track -------------------------------------------
+  // Each letter is a few lines of track. y runs down from the line the letters stand on; `m` marks where two pieces join.
+  function run(x0, y0, x1, y1) { var a = Math.atan2(y1 - y0, x1 - x0); return [[x0, y0, a], [x1, y1, a]]; }
+  function bow(x, y, r, a0, a1) { var o = [], n = Math.ceil(Math.abs(a1 - a0) * 9), d = a1 > a0 ? 1 : -1; for (var i = 0; i <= n; i++) { var a = (a0 + (a1 - a0) * i / n) * Math.PI; o.push([x + Math.cos(a) * r, y + Math.sin(a) * r, a + d * Math.PI / 2]); } return o; }
+  var ABC = {
+    T: { w: 2.8, l: [run(1.4, -3.6, 1.4, 0.4), run(-0.2, -4, 3, -4)], m: [[1.4, -1.5, 1]] },
+    i: { w: 0, l: [run(0, -2.5, 0, 0.4)], m: [[0, -0.9, 1]] },
+    n: { w: 1.9, l: [run(0, -3, 0, 0.4), bow(0.95, -1.65, 0.95, 1, 2).concat(run(1.9, -1.65, 1.9, 0.4))], m: [[1.9, -0.8, 1]] },
+    y: { w: 1.9, l: [run(0, -3, 0, -0.95).concat(bow(0.95, -0.95, 0.95, 1, 0)), run(1.9, -3, 1.9, 0.2).concat(bow(0.95, 0.2, 0.95, 0, 0.8))], m: [[1.9, -1.4, 1]] },
+    r: { w: 1.3, l: [run(0, -3, 0, 0.4), bow(0.95, -1.65, 0.95, 1, 1.72)], m: [[0, -0.8, 1]] },
+    a: { w: 2.3, l: [bow(1.15, -1.3, 1.15, 0, 2), run(2.3, -3, 2.3, 0.4)], m: [[2.3, -0.5, 1]] },
+    c: { w: 2, l: [bow(1.25, -1.3, 1.25, 1.75, 0.25)], m: [[0, -1.3, -1]] },
+    k: { w: 1.9, l: [run(0.3, -1.05, 1.95, -2.9), run(0.75, -1.6, 2.05, 0.35), run(0, -4.4, 0, 0.4)], m: [[0, -2.7, 1]] },
+    s: { w: 1.5, l: [bow(0.8, -1.98, 0.68, 1.8, 0.5).concat(bow(0.8, -0.62, 0.68, -0.5, 0.8))], m: [] }
+  };
+  function name() {
+    var x = 0.85, out = { l: [], m: [], top: 5.3, foot: 2.05 };
+    'Tiny Tracks'.split('').forEach(function (k) {
+      if (k === ' ') { x += 0.95; return; } var q = ABC[k]; if (k === 'i') out.i = x += 0.42;
+      q.l.forEach(function (l) { out.l.push({ pts: l.map(function (p) { return [p[0] + x, p[1], p[2]]; }) }); }); q.m.forEach(function (m) { out.m.push([m[0] + x, m[1], m[2]]); }); x += q.w + 1.2 + (k === 'i' ? 0.12 : 0);
+    });
+    out.w = x - 0.35; return out;
+  }
+  function logo(c) { // drawn with the left end of the line at 0, 0
+    var N = name(); c.lineJoin = 'round';
+    var f = N.i, cap = [[f - 0.36, -2.4], [f - 0.52, -3.1], [f + 0.52, -3.1], [f + 0.36, -2.4]];
+    function longer(l) { var a = l[0], b = l[l.length - 1], d = 0.2; return [[a[0] - Math.cos(a[2]) * d, a[1] - Math.sin(a[2]) * d]].concat(l, [[b[0] + Math.cos(b[2]) * d, b[1] + Math.sin(b[2]) * d]]); }
+    c.lineCap = 'butt';
+    [['rgba(20,50,90,.3)', 1.24, 0.14, 0.3], ['#a92a22', 1.24, 0, 0.13], ['#e8443a', 1.24, 0, 0]].forEach(function (q) { c.save(); c.translate(q[2], q[3]); N.l.forEach(function (l) { stroke(c, longer(l.pts), q[1], q[0]); }); c.restore(); });
+    wood(c, N.l);
+    N.m.forEach(function (m) { c.save(); c.translate(m[0], m[1]); c.rotate(m[2] * Math.PI / 2); c.strokeStyle = 'rgba(110,66,28,.85)'; c.lineWidth = 0.045; dot(c, 0.09, 0, 0.13, WOOD); c.beginPath(); c.arc(0.09, 0, 0.13, -2.45, 2.45); c.moveTo(0, -0.38); c.lineTo(0, -0.08); c.moveTo(0, 0.08); c.lineTo(0, 0.38); c.stroke(); c.restore(); });
+    poly(c, cap, '#3a3f4c'); poly(c, [[f - 0.24, -2.4], [f - 0.36, -3.1], [f - 0.14, -3.1], [f - 0.1, -2.4]], 'rgba(255,255,255,.2)'); box(c, f - 0.42, -2.62, 0.84, 0.2, 0.05, '#ffd02e'); box(c, f - 0.64, -3.36, 1.28, 0.34, 0.12, '#23262e'); // the i is a funnel
+  }
+  function steam(c, t) { // rises from the i
+    var f = name().i, l = []; for (var i = 0; i < 7; i++) { var q = (t * 0.22 + i / 7) % 1; l.push([f + q * 0.5 + q * q * 2.6 + Math.sin(q * 8 + i) * 0.1, -3.45 - Math.pow(q, 0.75) * 1.75, 0.3 + q * 0.62, Math.min(1, q * 12) * Math.min(1, (1 - q) * 2.4)]); }
+    [['#8fb9d8', 0.09], ['#fff', 0]].forEach(function (k) { l.forEach(function (p) { c.globalAlpha = p[3]; dot(c, p[0], p[1], p[2] + k[1], k[0]); }); });
+    c.globalAlpha = 1;
+  }
   // The little jigsaw knobs, drawn after all the wood so neighbours do not hide them.
   function joints(c, p) {
     T.ends(p).forEach(function (e, i) {
@@ -685,5 +723,5 @@
     c.restore();
   }
   root.Art = { shade: shade, rr: rr, box: box, dot: dot, poly: poly, stroke: stroke, ENGINES: ENGINES, WAGONS: WAGONS, PAINTS: PAINTS, def: def, side: side, top: top,
-    track: track, overpass: overpass, joints: joints, points: points, slider: slider, knob: knob, dial: dial, wayOut: wayOut, PORT: PORT, BESIDE: BESIDE, under: under, over: over, deck: deck, crate: crate, boom: boom, leaves: leaves, skiff: skiff, raise: raise, passenger: passenger, PEOPLE: PEOPLE, STANDS: STANDS, stand: stand, standAt: standAt, ITEMS: ITEMS, THEMES: THEMES, wet: wet, terrain: terrain, icon: icon };
+    logo: logo, steam: steam, name: name(), track: track, overpass: overpass, joints: joints, points: points, slider: slider, knob: knob, dial: dial, wayOut: wayOut, PORT: PORT, BESIDE: BESIDE, under: under, over: over, deck: deck, crate: crate, boom: boom, leaves: leaves, skiff: skiff, raise: raise, passenger: passenger, PEOPLE: PEOPLE, STANDS: STANDS, stand: stand, standAt: standAt, ITEMS: ITEMS, THEMES: THEMES, wet: wet, terrain: terrain, icon: icon };
 })(this);

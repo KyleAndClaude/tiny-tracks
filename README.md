@@ -33,7 +33,7 @@ To throw something away, drag it onto the tray. The blue arrow undoes. The broom
 
 1. Copy `TinyTracks.apk` to the tablet, for example by email or USB cable.
 2. Open it from the Files app, and allow that app to install unknown apps when asked.
-3. If your child uses an Amazon Kids profile, open Amazon Kids on the parent profile and add Tiny Tracks to the child's content.
+3. If your child uses an Amazon Kids profile, look for Tiny Tracks under Add Content in Amazon Kids on the parent profile. Some tablets may only list apps from Amazon's store there.
 
 ## For developers
 

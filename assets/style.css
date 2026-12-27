@@ -56,8 +56,9 @@ button:focus-visible { outline: .25rem solid #fff; }
 #hand { position: absolute; left: 0; top: 0; width: 4rem; height: 4.700rem; display: none; pointer-events: none; filter: drop-shadow(0 .2rem .2rem rgba(0,0,0,.3)); }
 
 #home { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; flex-direction: column; align-items: center; justify-content: center; }
-h1 { font-size: 4.600rem; line-height: 1; color: #fff; text-shadow: 0 .3rem 0 #e8443a, 0 .55rem .1rem rgba(0,0,0,.22); margin-bottom: 1.800rem; font-weight: 800; }
-#cards { display: flex; justify-content: center; margin-bottom: 9rem; }
+h1 { height: 10.200rem; margin-bottom: .9rem; color: transparent; font-size: 1rem; } /* the name is drawn on the canvas here */
+#copy { position: absolute; left: 0; right: 0; bottom: .45rem; margin: 0; text-align: center; font-size: .95rem; font-weight: 700; color: #1d4a12; }
+#cards { display: flex; justify-content: center; margin-bottom: 10.500rem; }
 .card { width: 16rem; height: 13.500rem; margin: 0 .9rem; border-radius: 2rem; overflow: hidden; border: .55rem solid #fff; box-shadow: 0 .5rem 0 rgba(0,0,0,.18); transition: transform .12s; background: #fff; }
 .card:active { transform: scale(.95); } .card canvas { width: 100%; height: 100%; border-radius: 1.400rem; }
 #sound { position: absolute; left: 1rem; bottom: 1rem; }
