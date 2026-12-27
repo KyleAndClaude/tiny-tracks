@@ -24,6 +24,8 @@ const url = 'file://' + path.resolve(__dirname, '../assets/index.html'), shots =
       tapAt: async (x, y) => { await t.down(1, x, y); await p.waitForTimeout(30); await t.up(1); await p.waitForTimeout(120); },
       tap: async s => t.tapAt(...await t.mid(s)),
       drag: async (from, to) => { await t.down(1, ...from); await t.move(1, ...to); await p.waitForTimeout(80); await t.up(1); await p.waitForTimeout(200); },
+      plant: async json => { // open again with this save, written from a plain page so that the game cannot save over it
+        await p.goto(url.replace('index.html', 'style.css')); await p.evaluate(j => { localStorage.tinytracks1 = j; }, json); await p.goto(url); await p.waitForTimeout(400); },
       state: () => p.evaluate(() => { const s = tiny.state(); return { screen: s.screen, playing: s.playing, open: s.open, n: s.world ? s.world.p.length : 0, items: s.world ? s.world.i.length : 0, kinds: s.world ? s.world.p.map(q => q.k + (q.side || '')) : [], ends: s.world ? Track.openEnds(s.world.p).map(e => [s.sx(e.x), s.sy(e.y)]) : [], mids: s.world ? s.world.p.map(q => { const m = Track.centre(q); return [s.sx(m[0]), s.sy(m[1])]; }) : [], trains: s.trains.map(q => ({ cars: q.cars.length, at: q.pos[0], v: q.v })) }; })
     };
     await p.goto(url); await p.waitForTimeout(400);
@@ -225,13 +227,37 @@ const url = 'file://' + path.resolve(__dirname, '../assets/index.html'), shots =
       assert.equal((await t.state()).items, before + toys.flat().length); await t.tap('#big'); await t.wait(2500); await t.pic('toys-' + land);
       await t.tap('#goHome'); await t.wait(300); await t.pic('home-' + land);
     })),
-    ...[HD8, { width: 1024, height: 768 }].map(size => run(`gold and silver paint, ${size.width}x${size.height}`, size, async t => {
-      await t.tap('.card'); await t.wait(300); await t.tap('[data-tab="5"]'); await t.tap('[data-k=shop]'); await t.wait(500); await t.tap('[data-tab="4"]'); assert.equal(await t.p.locator('.cell').count(), 10);
-      const col = () => t.p.evaluate(() => tiny.state().slots[0][0].c), metals = await t.p.evaluate(() => Object.keys(Art.METALS)); assert.equal(metals.length, 2);
-      for (const i of [0, 1]) { const b = await t.p.locator(`.cell >> nth=${8 + i}`).boundingBox(); assert.ok(b.y >= 0 && b.y + b.height <= size.height, 'both pots are on the screen'); await t.tap(`.cell >> nth=${8 + i}`); await t.wait(200); assert.equal(await col(), metals[i]); }
-      await t.pic(`metal${size.width}`); await t.p.evaluate(() => onBack()); await t.wait(300); await t.p.reload(); await t.wait(400); assert.equal(await col(), metals[1], 'remembered');
-      assert.equal(await t.p.locator('#support, #supRow').count(), 0);
+    ...[HD8, { width: 1280, height: 800 }, { width: 1024, height: 768 }, { width: 1024, height: 600 }].map(size => run(`badges unlock silver and gold paint, ${size.width}x${size.height}`, size, async t => {
+      const load = (won, tally) => t.p.evaluate(([won, tally]) => { const S = tiny.fresh(); S.tally = tally; S.won = {}; S.been = [0, 0, 0]; S.worlds[0].i = [{ k: 'girl', x: 26, y: 9 }]; won.forEach(k => { S.won[k] = 1; S.tally[k] = 999; }); return JSON.stringify(S); }, [won, tally]).then(t.plant);
+      const cls = s => t.p.evaluate(s => document.querySelector(s).className, s), prize = () => t.p.textContent('#prize'), fits = async s => { const b = await t.p.locator(s).boundingBox(); assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= size.width && b.y + b.height <= size.height, s + JSON.stringify(b)); };
+      const paints = async () => { await t.tap('[data-tab="5"]'); await t.tap('[data-k=shop]'); await t.wait(500); await t.tap('[data-tab="4"]'); return t.p.evaluate(() => [...document.querySelectorAll('.cell')].map(c => c.dataset.k)); };
+      const all = ['curves', 'loops', 'people', 'police', 'crates', 'boats', 'hills', 'friends', 'maps', 'miles'];
+      await fits('#medal'); await t.tap('#medal'); assert.equal(await cls('#badges'), 'open'); await fits('#badgeBox'); assert.ok((await t.p.locator('#badgeBox').boundingBox()).y >= 5, 'room round the edge'); assert.equal(await t.p.locator('#badgeList li').count(), 10); assert.equal(await t.p.locator('#badges .won').count(), 0); await t.pic(`badges0-${size.width}x${size.height}`);
+      for (const e of await t.p.evaluate(() => [...document.querySelectorAll('#badgeBox li, #badgeBox footer > *')].filter(e => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map(e => e.textContent))) assert.fail('does not fit: ' + e);
+      await t.tap('#badgeDone'); assert.equal(await cls('#badges'), '');
+      await load(all.slice(0, 4), { friends: 24 }); await t.tap('.card'); await t.wait(300); assert.equal((await paints()).length, 8, 'four badges: no shiny paint yet'); await t.p.evaluate(() => onBack()); await t.wait(200);
+      const cow = await t.p.evaluate(() => { const s = tiny.state(), i = s.world.i.find(i => i.k === 'girl'); return [s.sx(i.x), s.sy(i.y) - 20]; }); await t.tapAt(...cow); assert.equal((await t.state()).screen, 'world');
+      assert.ok(await t.p.evaluate(() => tiny.state().won.friends), 'the fifth badge'); assert.match(await prize(), /Hello There/); await t.wait(600); await fits('#prize'); await t.pic(`prize${size.width}x${size.height}`); await t.wait(3300); assert.match(await prize(), /Silver paint/);
+      let got = await paints(); assert.equal(got.length, 9); assert.equal(got[8], '#bcc7d4'); await t.tap('.cell >> nth=8'); assert.equal(await t.p.evaluate(() => tiny.state().slots[0][0].c), '#bcc7d4');
+      await t.p.evaluate(() => { onBack(); onBack(); }); await t.wait(200); await t.p.reload(); await t.wait(400); await t.tap('#medal'); assert.equal(await cls('#silver'), 'won'); assert.equal(await cls('#gold'), ''); assert.equal(await t.p.locator('#badgeList .won').count(), 5); await t.pic(`badges5-${size.width}x${size.height}`); await t.p.evaluate(() => onBack()); assert.equal(await cls('#badges'), '');
+      await load(all.filter(k => k !== 'loops'), { loops: 9 }); await t.tap('.card >> nth=1'); await t.wait(300); for (let i = 0; i < 4; i++) await t.tap('[data-k=curve]');
+      assert.match(await prize(), /Full Circle/); got = await paints(); assert.deepEqual(got.slice(8), ['#bcc7d4', '#e2b02a']); for (const i of [8, 9]) await fits(`.cell >> nth=${i}`); await t.tap('.cell >> nth=9'); await t.wait(200); assert.equal(await t.p.evaluate(() => tiny.state().slots[0][0].c), '#e2b02a'); await t.pic(`metal${size.width}`);
     })),
+    run('badge counts add up over every map and every visit, and undo takes nothing away', HD8, async t => {
+      const T = () => t.p.evaluate(() => Object.assign({}, tiny.state().tally)), home = async () => { await t.p.evaluate(() => { while (tiny.state().screen !== 'home') onBack(); }); await t.wait(200); }, step = n => t.p.evaluate(n => { for (let i = 0; i < n; i++) tiny.step(); }, n);
+      assert.deepEqual(await T(), {});
+      for (const n of [0, 1, 2]) { await t.tap(`.card >> nth=${n}`); await t.wait(300); for (let i = 0; i < 4; i++) await t.tap('[data-k=curve]'); assert.equal((await T()).curves, 4 * (n + 1)); assert.equal((await T()).loops, n + 1); await t.wait(500); await t.tap('#big'); await step(400); assert.equal((await T()).maps, n + 1); await home(); }
+      const a = await T(); assert.ok(a.miles > 0.2, JSON.stringify(a)); await t.p.reload(); await t.wait(400); assert.deepEqual(await T(), a, 'remembered');
+      await t.tap('.card'); await t.wait(300); await t.tap('[data-k=curve]'); await t.tap('#undo'); assert.equal((await T()).curves, 13); const m = (await t.state()).mids[0]; await t.drag(m, [m[0] - 90, m[1] + 60]); assert.equal((await T()).curves, 13, 'moving a piece is not laying a new one'); await home();
+      // one long loop with every kind of stop
+      await t.plant(await t.p.evaluate(() => { const S = tiny.fresh(); S.tally = {}; S.won = {}; S.been = [0, 0, 0]; S.worlds[0].p = Track.lay(14, 8, 0, ['grand-', 'police-', 'crane-', 'curve+', 'curve+', 'hill', 'drawbridge', 'curve+', 'curve+']).map((p, i) => Object.assign(p, { id: i + 1 })); return JSON.stringify(S); }));
+      assert.equal((await t.state()).open, 0); await t.tap('.card'); await t.wait(300); await t.tap('#big'); for (let i = 0; i < 12; i++) await step(400);
+      const b = await T(); for (const k of ['people', 'police', 'crates', 'boats', 'hills', 'miles']) assert.ok(b[k] > 0, k + JSON.stringify(b)); assert.ok(b.people > b.police);
+    }),
+    run('older saves: a railway that is already built counts towards the badges', HD8, async t => {
+      await t.plant(await t.p.evaluate(() => { const S = tiny.fresh(); delete S.tally; delete S.won; delete S.been; S.slots[0][0].c = '#e2b02a'; S.worlds[1].p = Track.lay(20, 6, 0, ['curve+', 'curve+', 'curve+', 'curve+']).map((p, i) => Object.assign(p, { id: i + 1 })); return JSON.stringify(S); }));
+      const s = await t.p.evaluate(() => { const s = tiny.state(); return [s.tally, s.won, s.slots[0][0].c, document.querySelector('#prize').className]; }); assert.deepEqual(s, [{ curves: 4, loops: 1 }, {}, '#e2b02a', ''], 'and a train that is already gold stays gold');
+    }),
     run('passengers dress for the map', HD8, async t => {
       const n = await t.p.evaluate(() => ['meadow', 'snow', 'beach'].map(th => Art.PEOPLE.map((_, i) => { const c = document.createElement('canvas'); c.width = 90; c.height = 130; const g = c.getContext('2d'); g.translate(45, 108); Art.passenger(g, i, th); return c.toDataURL(); })));
       assert.equal(new Set(n.flat()).size, 24, 'eight people, each with three outfits');

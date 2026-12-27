@@ -19,7 +19,8 @@ There is nothing to read, nothing to lose and no way to get stuck.
 - **Points:** pull the red slider across to choose the way. Green arrows show the open route, and a red bar marks the closed one.
 - **Turntable:** the engine drives on, is turned round, and leaves by a different track each time. Pull the red knob round the ring to choose the way out.
 - **Water is fine:** track laid over water turns into a bridge.
-- **Workshop:** the hammer and spanner, or a tap on a train shed, open the workshop, with 13 engines, 13 wagons and ten paints, including shiny gold and silver. There are six trains to keep.
+- **Workshop:** the hammer and spanner, or a tap on a train shed, open the workshop, with 13 engines, 13 wagons and eight paints, plus silver and gold to unlock. There are six trains to keep.
+- **Badges:** the rosette on the title screen shows ten badges, such as laying 100 curves or taking 100 people to a station. Five of them unlock silver paint and all ten unlock gold. The counts cover all three maps and every visit, and nothing is ever taken away.
 - **Three places:** meadow, snow and desert. Each keeps its own railway, saved automatically, and has its own buildings, plants, animals and people: igloos and polar bears in the snow, pyramids and camels in the desert. Hills, tunnels and track are snowy or sandy to match.
 
 To throw something away, drag it onto the tray. The blue arrow undoes. The broom clears the map, but only after a long press.

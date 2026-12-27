@@ -45,6 +45,33 @@
   function saveNow() { clearTimeout(saveTimer); saveTimer = 0; if (world) world.t = trains.map(freeze); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage is off */ } }
   function save() { if (!saveTimer) saveTimer = setTimeout(saveNow, 400); }
 
+  // ---- badges. S.tally counts things done on every map, for good: undoing, clearing or starting again never takes anything away. ----
+  var MILE = 200, BADGES = [ // what is counted, how many, the picture, the name and what to do
+    ['curves', 100, 'curve', 'Curvy Track', 'Lay 100 curves'], ['loops', 10, 'loop', 'Full Circle', 'Join up 10 railways'],
+    ['people', 100, 'people', 'All Aboard', 'Take 100 people to a station'], ['police', 20, 'police', 'On Patrol', 'Stop at the police station 20 times'],
+    ['crates', 20, 'crane', 'Heavy Lifting', 'Move 20 crates with the crane'], ['boats', 20, 'drawbridge', 'Ship Ahoy', 'Let 20 boats through the bridge'],
+    ['hills', 30, 'hill', 'Wheee!', 'Go over 30 hills'], ['friends', 25, 'cow', 'Hello There', 'Tap animals and people 25 times'],
+    ['maps', 3, 'camel', 'Explorer', 'Drive a train on all 3 maps'], ['miles', 25, 'steam', 'Long Haul', 'Drive 25 miles']];
+  var SILVER = '#bcc7d4', GOLD = '#e2b02a', prizes = [], prizeTimer = 0;
+  function won() { return BADGES.filter(function (b) { return S.won[b[0]]; }).length; }
+  function shiny() { var n = won(); return n === BADGES.length ? [SILVER, GOLD] : n >= BADGES.length / 2 ? [SILVER] : []; }
+  function count(k, n) { S.tally[k] = (S.tally[k] || 0) + (n || 1); award(k); }
+  function award(k, quiet) {
+    var b = BADGES.filter(function (q) { return q[0] === k; })[0], had = shiny().length; if (S.won[k] || !(S.tally[k] >= b[1])) return;
+    S.won[k] = 1; if (quiet) return;
+    prizes.push([b[2], 'New badge!', b[3]]); if (shiny().length > had) { prizes.push(shiny().length > 1 ? [GOLD, 'Gold paint!', 'It is in the workshop'] : [SILVER, 'Silver paint!', 'It is in the workshop']); if (screen === 'shed') tray(); }
+    if (!prizeTimer) prize(); save();
+  }
+  function prize() { // a ribbon at the top of the screen, which never gets in the way of play
+    var p = prizes.shift(), el = $('prize'); prizeTimer = 0; el.className = ''; if (!p) return;
+    el.innerHTML = '<i></i><span><b>' + p[1] + '</b><small>' + p[2] + '</small></span>'; el.firstChild.appendChild(pic(p[0], 5, 5)); void el.offsetWidth; el.className = 'on'; Sound.play('cheer'); prizeTimer = setTimeout(prize, 3600);
+  }
+  if (!S.tally) { // the first time: railways that are already built count too
+    S.tally = {}; S.won = {}; S.been = [0, 0, 0];
+    S.worlds.forEach(function (w) { w.p.forEach(function (p) { if (T.KINDS[p.k].shape === 'C') S.tally.curves = (S.tally.curves || 0) + 1; }); if (w.p.length > 3 && !T.looseEnds(w.p).length) S.tally.loops = (S.tally.loops || 0) + 1; });
+    ['curves', 'loops'].forEach(function (k) { award(k, true); });
+  }
+
   // ---- state ------------------------------------------------------------------
   var world = null, theme = 'meadow', screen = 'home', playing = false, trains = [], net = null, nextId = 1;
   var W = 0, H = 0, R = 16, px = 1, U = 50, cam = { x: 26, y: 9 }, camTo = null, zoom = 1, pinch = null, lead = null;
@@ -151,8 +178,8 @@
     save();
   }
   function popping(p) { return pops.some(function (q) { return q.p === p; }); }
-  function addPieces(list) {
-    var before = T.looseEnds(world.p).length;
+  function addPieces(list, isNew) { // isNew: from the tray or the bear, rather than moved
+    var before = T.looseEnds(world.p).length, curves = isNew ? list.filter(function (p) { return T.KINDS[p.k].shape === 'C'; }).length : 0; if (curves) count('curves', curves);
     list.forEach(function (p, i) { p.id = nextId++; world.p.push(p); lastId = p.id; pops.push({ p: p, t: -i * 0.09 }); });
     list.forEach(function (p) { if (/[CW]/.test(T.KINDS[p.k].shape)) lastSide = p.side; });
     var last = list[list.length - 1], open = T.openEnds(world.p);
@@ -168,7 +195,7 @@
     if (before && !T.looseEnds(world.p).length && world.p.length > 3) {
       setTimeout(function () { Sound.play('cheer'); }, 250);
       world.p.forEach(function (p) { var q = T.centre(p); stars(q[0], q[1], 4); }); hop();
-      if (!trains.length) sendTrain(0);
+      if (!trains.length) sendTrain(0); count('loops');
     }
   }
   function onTrack(x, y, r) {
@@ -223,7 +250,7 @@
     });
     if (!found) found = lieDown({ k: k, x: Math.round(cam.x) - 1, y: Math.round(cam.y), h: 0, side: 1 });
     if (!found) { Sound.play('boing'); return; }
-    remember(); Sound.play('click'); addPieces([found]);
+    remember(); Sound.play('click'); addPieces([found], true);
     var e = T.ends(found)[1]; peek(e.x, e.y);
   }
   function peek(x, y) { // bring a spot comfortably into view
@@ -260,7 +287,7 @@
   function help() {
     hop(); taught = 9;
     var l = world.p.length ? bridgeGap() : starter();
-    if (l && l.length) { remember(); Sound.play('sparkle'); addPieces(l); if (!trains.length) sendTrain(0); }
+    if (l && l.length) { remember(); Sound.play('sparkle'); addPieces(l, true); if (!trains.length) sendTrain(0); }
     else { var K = [].concat.apply([], A.TOYS[theme]); tapItem(K[Math.floor(Math.random() * K.length)]); }
   }
 
@@ -367,7 +394,7 @@
     });
     var here = T.locate(n, t, t.head - t.cars[0].off), up = n.get(here[3].id), slope = T.height(up, here[4])[1] * (here[3].r ? -1 : 1) * t.dir;
     goal *= slope > 0 ? 1 - slope * 0.5 : 1 - slope * 0.7;                                    // slow up the hill, quick down it
-    if (up.k === 'hill' && slope < -0.05 && t.top !== up.id && t.v) { t.top = up.id; Sound.play('whee'); } else if (up.k !== 'hill') t.top = 0;
+    if (up.k === 'hill' && slope < -0.05 && t.top !== up.id && t.v) { t.top = up.id; Sound.play('whee'); count('hills'); } else if (up.k !== 'hill') t.top = 0;
     T.ahead(n, t, t.dir, 2.2).forEach(function (q) { if (n.get(q.id).k === 'drawbridge' && opened(n.get(q.id)) > 0 && q.d < t.v * t.v / 18 + 0.2) goal = 0; });
     t.v += Math.max(-9 * dt, Math.min(4 * dt, goal - t.v)); if (t.v < 0.02 && !goal) t.v = 0;
     if (t.v && !T.advance(n, t, t.v * dt * t.dir)) turn(t);
@@ -389,7 +416,7 @@
     if (p.k === 'tunnel' && t.tun !== p.id) toot(t);
     t.tun = p.k === 'tunnel' ? p.id : 0;
     if (p.k === 'wash' && Math.random() < dt * 14) { bit('bubble', e[0] + (Math.random() - 0.5) * 1.5, e[1] + (Math.random() - 0.5), 0, -0.8, 1.2, 0.1 + Math.random() * 0.16, '#fff'); Sound.play('bubble'); }
-    t.beat -= t.v * dt;
+    t.beat -= t.v * dt; if (t.v) count('miles', t.v * dt / MILE);
     if (t.v > 0.2 && t.beat <= 0) {
       t.beat = slope > 0.1 ? 0.36 : 0.62; var smoky = A.ENGINES[t.cars[0].t].smoke; if (t === chosenTrain) Sound.play(smoky ? 'chuff' : 'hum');
       if (smoky && p.k !== 'tunnel' && p.k !== 'shed') { var f = t.cars[0].len / 2 - 0.31; bit('puff', e[0] + Math.cos(e[2]) * f, e[1] + Math.sin(e[2]) * f, (Math.random() - 0.5) * 0.4, -0.7, 1.3, 0.26, '#fff'); }
@@ -397,7 +424,7 @@
   }
   // A train has arrived at a stop.
   function call(t, p, stop) {
-    t.at = p.id; t.wait = stop[0]; t.v = Math.min(t.v, 0.9); Sound.play(stop[1]); var q = T.centre(p);
+    t.at = p.id; t.wait = stop[0]; t.v = Math.min(t.v, 0.9); Sound.play(stop[1]); var q = T.centre(p); if (p.k === 'police') count('police');
     if (CALLS[p.k]) t.wait = Math.max(t.wait, swap(t, p));
     if (p.k === 'crane') { if (t.cars.length > 1) { t.wait = 4.4; cranes[p.id] = { t: 0, train: t, load: !t.cargo, col: t.cargo || A.PAINTS[Math.floor(Math.random() * 7)] }; } return; }
     for (var i = 0; i < (CALLS[p.k] ? 3 : 6); i++) bit(stop[2], q[0] + (Math.random() - 0.5) * 2, q[1] - (CALLS[p.k] ? 0.9 : 0), (Math.random() - 0.5) * 0.5, (stop[2] === 'star' ? -3 : -1.1) - Math.random(), 1.5, 0.22, stop[3]);
@@ -415,7 +442,7 @@
     var ppl = crowd(p), on = ppl.slice(0, 2), when = 0.35, door = lineUp(t, p.k), used = ppl.map(function (w) { return w[1]; }), free = PLACES.map(function (_, i) { return i; }).filter(function (i) { return used.indexOf(i) < 0; });
     function doorway(i) { var a = t.pos[door], o = (i % 2 ? 0.4 : -0.4) * t.cars[door].len; return [a[0] + Math.cos(a[2]) * o, a[1] + Math.sin(a[2]) * o + 0.2]; }
     t.riders = t.riders || [];
-    t.riders.splice(0, Math.min(2, free.length)).forEach(function (w, i) { var e = [w, free[i]]; ppl.push(e); walkers.push({ who: w, from: doorway(i), to: place(p, free[i]), t: -when, off: true, seat: e }); when += 0.4; });
+    t.riders.splice(0, Math.min(2, free.length)).forEach(function (w, i) { var e = [w, free[i]]; ppl.push(e); walkers.push({ who: w, from: doorway(i), to: place(p, free[i]), t: -when, off: true, seat: e }); when += 0.4; count('people'); });
     if (t.riders.length < 6) on.forEach(function (e, i) { ppl.splice(ppl.indexOf(e), 1); t.riders.push(e[0]); walkers.push({ who: e[0], from: place(p, e[1]), to: doorway(i), t: -when - 0.5, off: false }); when += 0.4; });
     return when + 1.7;
   }
@@ -458,11 +485,11 @@
     world.p.forEach(function (p) {
       if (p.k === 'drawbridge') {
         var g = gates[p.id] = gates[p.id] || { t: -1, idle: 4, n: p.id };
-        if (g.t >= 0) { var was = g.t; g.t += dt; if (was < 1.4 && g.t >= 1.4) Sound.play('horn'); if (was < 4.2 && g.t >= 4.2) Sound.play('creak'); if (g.t > 5.1) g.t = -1; }
+        if (g.t >= 0) { var was = g.t; g.t += dt; if (was < 1.4 && g.t >= 1.4) { Sound.play('horn'); count('boats'); } if (was < 4.2 && g.t >= 4.2) Sound.play('creak'); if (g.t > 5.1) g.t = -1; }
         else if (playing && (g.idle += dt) > 11) { g.idle = 9; liftBridge(p); }
       }
       var j = cranes[p.id];
-      if (j) { var b = j.t; j.t += dt; if (b < 2 && j.t >= 2) { j.train.cargo = j.load ? j.col : ''; Sound.play('thunk'); } if (b < 2.5 && j.t >= 2.5) Sound.play('winch'); if (j.t > 4) delete cranes[p.id]; }
+      if (j) { var b = j.t; j.t += dt; if (b < 2 && j.t >= 2) { j.train.cargo = j.load ? j.col : ''; Sound.play('thunk'); count('crates'); } if (b < 2.5 && j.t >= 2.5) Sound.play('winch'); if (j.t > 4) delete cranes[p.id]; }
     });
     walkers = walkers.filter(function (w) { var b = w.t; w.t += dt / 0.8; if (b <= 0 && w.t > 0) Sound.play('step'); return w.t < 1; });
   }
@@ -686,12 +713,14 @@
       { pic: 'steam', col: '#9b5de5', all: ['#0', '#1', '#2', '#3', '#4', '#5', 'shop'] }
     ],
     shed: [{ pic: 'steam', col: '#e8443a', all: STEAM }, { pic: 'express', col: '#9b5de5', all: Object.keys(A.ENGINES).filter(not(STEAM)) },
-      { pic: 'coach', col: '#f59a1c', all: Object.keys(A.WAGONS).filter(not(FREIGHT)) }, { pic: 'coal', col: '#f7c524', all: FREIGHT }, { pic: 'paint', col: '#35ad4c', all: A.PAINTS.concat(Object.keys(A.METALS)) }]
+      { pic: 'coach', col: '#f59a1c', all: Object.keys(A.WAGONS).filter(not(FREIGHT)) }, { pic: 'coal', col: '#f7c524', all: FREIGHT }, { pic: 'paint', col: '#35ad4c', all: A.PAINTS }]
   };
   var PLAY = '<svg viewBox="0 0 24 24"><path d="M6 3v18l15-9z"/></svg>', GO = '<svg viewBox="0 0 44 24"><path d="M2 5h12v3h12V4h5v4h3l2 9h-3a4 4 0 0 0-7 0h-3a4 4 0 0 0-7 0h-3a4 4 0 0 0-7 0H2zm3 3v4h6V8z"/><circle cx="9" cy="19" r="3"/><circle cx="19.500" cy="19" r="3"/><circle cx="29.500" cy="19" r="3"/><path d="m37 6 6 5-6 5z"/></svg>';
   function pic(k, w, h) {
     var cv = document.createElement('canvas'), d = Math.min(2, window.devicePixelRatio || 1), g; cv.width = Math.round(w * R * d); cv.height = Math.round(h * R * d); g = cv.getContext('2d');
     if (k === 'paint') { ['#e8443a', '#ffd02e', '#2f7fe0'].forEach(function (col, i) { A.dot(g, cv.width * (0.32 + i * 0.18), cv.height * (i % 2 ? 0.36 : 0.6), cv.width * 0.17, col); }); }
+    else if (k === 'loop') { var r = cv.width * 0.34; [['#c98f5a', 0.2], ['#e9bd84', 0.17], ['#b98552', 0.095], ['#e9bd84', 0.055]].forEach(function (s) { g.strokeStyle = s[0]; g.lineWidth = cv.width * s[1]; g.beginPath(); g.arc(cv.width / 2, cv.height / 2, r, 0, 7); g.stroke(); }); }
+    else if (k === 'people') [[0, 0.3], [3, 0.7]].forEach(function (a) { g.save(); g.translate(cv.width * a[1], cv.height * 0.9); g.scale(cv.height / 125, cv.height / 125); A.passenger(g, a[0], 'meadow'); g.restore(); });
     else if (k[0] === '#' && k.length > 2) blobOf(g, cv.width / 2, cv.height / 2, cv.width * 0.3, k);
     else if (k[0] === '#') { // a whole little train
       var V = S.slots[+k[1]], rows = [V.slice(0, 1), V.slice(1)]; // the engine on top, its wagons underneath
@@ -706,7 +735,7 @@
   }
   function tray() {
     if (screen === 'home') return;
-    var set = TRAYS[screen].map(function (s) { var l = s.all || A.TOYS[theme][s.toys]; return { pic: s.pic || l[0], col: s.col, all: l }; }), tabs = $('tabs'), cells = $('cells'); if (tab >= set.length) tab = 0;
+    var set = TRAYS[screen].map(function (s) { var l = s.all || A.TOYS[theme][s.toys]; if (s.pic === 'paint') l = l.concat(shiny()); return { pic: s.pic || l[0], col: s.col, all: l }; }), tabs = $('tabs'), cells = $('cells'); if (tab >= set.length) tab = 0;
     tabs.innerHTML = cells.innerHTML = '';
     set.forEach(function (s, i) {
       var b = document.createElement('button'); b.className = 'tab' + (i === tab ? ' on' : ''); b.style.background = s.col; b.setAttribute('aria-label', s.pic); b.dataset.tab = i; b.appendChild(pic(s.pic, 3.5, 3.5));
@@ -800,7 +829,7 @@
     if (f.kind === 'track') {
       var p = T.snap(f.k, x, y, world.p);
       if (!p) { p = { k: f.k, x: 0, y: 0, h: f.h, side: f.side }; var m = T.centre(p); p.x = Math.round(x - m[0]); p.y = Math.round(y - m[1]); p = lieDown(p); }
-      if (p) { if (f.piece && f.piece.sw) p.sw = f.piece.sw; taught++; Sound.play('click'); addPieces([p]); } else Sound.play('boing');
+      if (p) { if (f.piece && f.piece.sw) p.sw = f.piece.sw; taught++; Sound.play('click'); addPieces([p], f.from === 'tray'); } else Sound.play('boing');
     } else if (f.kind === 'item') { var it = { k: f.k, x: x, y: y + 0.7 }; settle(it); it.act = 0.7; world.i.push(it); Sound.play(f.from === 'tray' ? A.ITEMS[f.k].snd : 'drop'); save(); }
     else sendTrain(f.slot, x, y);
   }
@@ -830,7 +859,7 @@
     }
     if (f.kind === 'lever') { nextWay(f.piece); return; }
     if (f.kind === 'train') { chosenTrain = f.train; f.train.hop = 1; toot(f.train); driveIcons(); return; }
-    if (f.kind === 'item') { f.item.act = 1; Sound.play(A.ITEMS[f.item.k].snd); return; }
+    if (f.kind === 'item') { f.item.act = 1; Sound.play(A.ITEMS[f.item.k].snd); if (A.ITEMS[f.item.k].pal) count('friends'); return; }
     if (f.kind === 'track') { tapPiece(f.piece); return; }
     stars(wx(f.x), wy(f.y), 4); Sound.play('tap');
   }
@@ -864,7 +893,7 @@
     if (v && !trains.length) { sendTrain(0); }
     var was = viewW(); playing = v; cam.x += (viewW() - was) / 2 / U; camTo = clampCam({ x: cam.x, y: cam.y }); // the menu slides away, but the map stays where it is, or glides if it would show past the edge
     if (v) { chosenTrain = chosenTrain || trains[0]; var e = chosenTrain.pos[0], ex = sx(e[0]), ey = sy(e[1]); if (ex < 0 || ex > W || ey < 0 || ey > H) peek(e[0], e[1]); // only move if the train is out of sight
-      trains.forEach(function (t) { t.off = false; t.wait = 0.4; }); toot(chosenTrain); } else { Sound.play('tap'); save(); }
+      trains.forEach(function (t) { t.off = false; t.wait = 0.4; }); toot(chosenTrain); S.been[S.cur] = 1; S.tally.maps = S.been[0] + S.been[1] + S.been[2]; award('maps'); } else { Sound.play('tap'); save(); }
     show('world'); driveIcons();
   }
   function openShed(slot) { saveNow(); shed.slot = slot; shed.sel = 0; shed.all = true; shed.slide = -W * 0.5; tab = 0; show('shed'); }
@@ -895,6 +924,17 @@
     $('helpCurve').appendChild(pic('curve', 7, 7)); $('helpTrain').appendChild(pic('steam', 7, 7)); $('helpBear').innerHTML = $('bear').innerHTML.replace('id="paw"', ''); $('helpPlay').innerHTML = PLAY;
     var h = $('helpHand').appendChild($('hand').cloneNode(true)); h.removeAttribute('id'); h.removeAttribute('style'); $('helpBroom').appendChild($('clear').querySelector('svg').cloneNode(true));
   }
+  function badges(open) {
+    $('badges').className = open ? 'open' : ''; if (!open) return; var n = won(), all = BADGES.length;
+    $('badgeList').innerHTML = ''; BADGES.forEach(function (b) {
+      var li = document.createElement('li'), has = Math.floor(S.tally[b[0]] || 0), i = document.createElement('i'); li.className = S.won[b[0]] ? 'won' : ''; li.dataset.k = b[0]; i.appendChild(pic(b[2], 5, 5)); li.appendChild(i);
+      li.insertAdjacentHTML('beforeend', '<b>' + b[3] + '</b><span>' + b[4] + '</span><em><u style="width:' + Math.min(100, has / b[1] * 100) + '%"></u></em><small>' + (S.won[b[0]] ? has : has + ' / ' + b[1]) + '</small>'); $('badgeList').appendChild(li);
+    });
+    [['silver', SILVER, all / 2], ['gold', GOLD, all]].forEach(function (r) { var el = $(r[0]), got = n >= r[2]; el.className = got ? 'won' : ''; el.innerHTML = '<i></i><span><b>' + (r[0] === 'gold' ? 'Gold' : 'Silver') + ' paint</b><small>' + (got ? 'In the workshop!' : n + ' of ' + r[2] + ' badges') + '</small></span>'; el.firstChild.appendChild(pic(r[1], 3.6, 3.6)); });
+  }
+  press('medal', function () { Sound.play('tap'); badges(true); });
+  press('badgeDone', function () { Sound.play('tap'); badges(false); });
+  $('badges').addEventListener('pointerdown', function (e) { e.preventDefault(); if (e.target === $('badges')) badges(false); });
   press('ask', function () { Sound.play('tap'); howTo(true); });
   press('helpDone', function () { Sound.play('tap'); howTo(false); });
   $('help').addEventListener('pointerdown', function (e) { e.preventDefault(); if (e.target === $('help')) howTo(false); });
@@ -954,7 +994,7 @@
   }
 
   // ---- the loop -------------------------------------------------------------------------------------------------------
-  var lastT = 0, watch = 0;
+  var lastT = 0, watch = 0, keep = 20;
   function frame(now) {
     requestAnimationFrame(frame);
     var dt = Math.min(0.05, (now - lastT) / 1000 || 0); lastT = now; time += dt;
@@ -962,7 +1002,7 @@
     if (screen === 'shed') { drawShed(dt); follow(); return; }
     if (camTo) { cam.x += (camTo.x - cam.x) * Math.min(1, dt * 5); cam.y += (camTo.y - cam.y) * Math.min(1, dt * 5); if (Math.abs(cam.x - camTo.x) + Math.abs(cam.y - camTo.y) < 0.02) camTo = null; }
     if (playing) {
-      trains.forEach(function (t) { runTrain(t, dt); });
+      trains.forEach(function (t) { runTrain(t, dt); }); if ((keep -= dt) < 0) { keep = 20; saveNow(); } // the badge counts
       if ((watch -= dt) < 0) { // friends jump up when a train goes by, and the crossing rings
         watch = 0.45; world.i.forEach(function (it) { if (A.ITEMS[it.k].pal && !it.act && trains.some(function (t) { return t.v > 0.3 && Math.hypot(t.pos[0][0] - it.x, t.pos[0][1] - it.y) < 2.6; })) it.act = 0.8; });
         if (world.p.some(function (p) { return p.k === 'crossing' && near(p, 3.2); })) Sound.play('ding');
@@ -984,8 +1024,8 @@
   window.addEventListener('resize', resize);
   window.addEventListener('pagehide', saveNow);
   // The Android back gesture steps back a screen. On the home screen it does nothing, so little hands stay in the game.
-  window.onBack = function () { if ($('settings').className) settings(false); else if ($('help').className) howTo(false); else if (screen === 'shed') leaveShed(false); else if (playing) setPlay(false); else if (screen === 'world') goHome(); };
+  window.onBack = function () { if ($('settings').className) settings(false); else if ($('help').className) howTo(false); else if ($('badges').className) badges(false); else if (screen === 'shed') leaveShed(false); else if (playing) setPlay(false); else if (screen === 'world') goHome(); };
   window.onSleep = function (s) { if (s) saveNow(); Sound.sleep(s); };
-  window.tiny = { fresh: fresh, step: function () { trains.forEach(function (t) { runTrain(t, 1 / 40); }); machines(1 / 40); }, knob: function (id) { var q = knobAt(network().get(id)); return [sx(q[0]), sy(q[1])]; }, lift: function (id) { return liftBridge(network().get(id)); }, opened: function (id) { return opened(network().get(id)); }, state: function () { return { slots: S.slots, worlds: S.worlds, bridges: world ? bridges() : [], screen: screen, playing: playing, world: world, trains: trains, cam: cam, zoom: zoom, sx: sx, sy: sy, open: world ? T.openEnds(world.p).length : 0 }; } };
+  window.tiny = { fresh: fresh, step: function () { trains.forEach(function (t) { runTrain(t, 1 / 40); }); machines(1 / 40); }, knob: function (id) { var q = knobAt(network().get(id)); return [sx(q[0]), sy(q[1])]; }, lift: function (id) { return liftBridge(network().get(id)); }, opened: function (id) { return opened(network().get(id)); }, state: function () { return { slots: S.slots, worlds: S.worlds, tally: S.tally, won: S.won, bridges: world ? bridges() : [], screen: screen, playing: playing, world: world, trains: trains, cam: cam, zoom: zoom, sx: sx, sy: sy, open: world ? T.openEnds(world.p).length : 0 }; } };
   Sound.set(S.sound); soundIcon(); resize(); requestAnimationFrame(frame);
 })();
