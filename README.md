@@ -26,7 +26,8 @@ To throw something away, drag it onto the tray. The blue arrow undoes. The broom
 
 ## For grown-ups
 
-- No adverts, purchases, accounts or internet use. The app asks for no Android permissions.
+- No adverts, accounts or tracking. The app asks for no Android permissions and works offline.
+- **Support:** the version for the Amazon Appstore has one optional purchase, gold and silver paint, behind a sum for grown-ups in Settings. Everything else is free.
 - The Back gesture never leaves the app. To stop the Home gesture too, use Amazon Kids or your tablet's screen pinning.
 - The first screen has a sound button, a settings cog, and a question mark that opens a one-page guide.
 
@@ -46,9 +47,10 @@ The game is plain JavaScript and canvas in `assets/`, with no libraries. Open `a
 | `assets/track.js` | Track shapes, joining, the bear's route finder and train movement |
 | `assets/art.js` | All the drawings |
 | `assets/lands.js` | The toys that belong to the snow and the desert, and which toys each map offers |
-| `assets/shop.js` | Switches gold and silver paint on or off, and holds the pretend payment used by the trial build |
+| `assets/shop.js` | Decides whether there is gold and silver paint, and whether it is free, pretend or a real purchase |
+| `amazon/` | Amazon's purchase system, used only in the Amazon build |
 | `assets/sound.js` | All the sounds, made in code |
 | `assets/game.js` | Screens, touch, building, the workshop and play |
 
 Test with `node --test "test/*.test.js"`, and `node test/play.js`, which plays the game with simulated touches and needs Playwright.
-Build with `build.sh`; the instructions are at the top of the file. `VARIANT=trial` builds a separate "Tiny Tracks Trial" app, for trying out gold and silver paint behind a pretend payment. The normal app has none of this.
+Build with `build.sh`; the instructions are at the top of the file. `VARIANT=trial` builds a separate "Tiny Tracks Trial" app, for trying out gold and silver paint behind a pretend payment. `VARIANT=amazon` builds the version for the Amazon Appstore, with a real purchase; it needs the app's public key from the Amazon developer console saved as `amazon/AppstoreAuthenticationKey.pem`. The normal app has none of this. `test/store` checks the purchase code; the instructions are at the top of `StoreTest.java`.
