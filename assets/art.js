@@ -39,7 +39,7 @@
     coach: { len: 160, col: '#e8443a' }, coal: { len: 145, col: '#4a5568' }, logs: { len: 150, col: '#2fa84f' }, tanker: { len: 150, col: '#2f7fe0' },
     mixer: { len: 145, col: '#f59a1c' }, zoo: { len: 150, col: '#2fa84f' }, gifts: { len: 145, col: '#9b5de5' }, icecream: { len: 145, col: '#ff7eb6' },
     tender: { len: 112, col: '#9b5de5' }, 'double': { len: 162, col: '#e8443a' },
-    saloon: { len: 205, col: '#2b4583' }, cattle: { len: 150, col: '#f07f2e' }
+    saloon: { len: 205, col: '#2b4583' }, cattle: { len: 150, col: '#f07f2e' }, carriage: { len: 172, col: '#f07f2e' }
   };
   var PAINTS = ['#e8443a', '#f59a1c', '#ffd02e', '#2fa84f', '#2f7fe0', '#9b5de5', '#ff7eb6', '#4a5568'];
   function def(t) { return ENGINES[t] || WAGONS[t]; }
@@ -224,6 +224,10 @@
       box(c, l + 3, -104, L - 6, 74, 9, tube(c, -112, -20, col)); box(c, l + 3, -96, L - 6, 46, 0, CREAM); c.beginPath(); c.moveTo(l - 3, -100); c.quadraticCurveTo(l + 2, -118, l + 24, -118); c.lineTo(r - 24, -118); c.quadraticCurveTo(r - 2, -118, r + 3, -100); c.closePath(); c.fillStyle = shade(col, -0.25); c.fill();
       for (i = 0; i < 4; i++) { var wx = l + 14 + i * 46; c.beginPath(); c.arc(wx + 19, -78, 19, Math.PI, 0); c.lineTo(wx + 38, -54); c.lineTo(wx, -54); c.closePath(); c.fillStyle = col; c.fill(); c.beginPath(); c.arc(wx + 19, -78, 15, Math.PI, 0); c.lineTo(wx + 34, -57); c.lineTo(wx + 4, -57); c.closePath(); c.fillStyle = '#bfe6fb'; c.fill(); if (i !== 2) rider(c, wx + 19, -67, i + 1); }
       box(c, l + 3, -44, L - 6, 4, 0, GOLD);
+    } else if (t === 'carriage') { // a plain wooden carriage: a square body, a thick roof and a row of little windows
+      box(c, l + 5, -42, L - 10, 27, 5, '#3a4050'); box(c, l + 3, -100, L - 6, 64, 5, tube(c, -112, -14, col)); box(c, l + 3, -48, L - 6, 12, 3, shade(col, -0.16));
+      for (i = 0; i < 7; i++) { var cx = l + 14 + i * 21.2; box(c, cx - 2, -88, 21 - 4, 27, 4, shade(col, -0.3)); box(c, cx, -86, 13, 23, 3, '#bfe6fb'); poly(c, [[cx + 2, -63], [cx + 8, -86], [cx + 12, -86], [cx + 6, -63]], 'rgba(255,255,255,.55)'); }
+      box(c, l - 2, -114, L + 4, 18, 7, '#d8d2c2'); box(c, l - 2, -114, L + 4, 13, 6, '#f3efe4');
     } else if (t === 'cattle') { // a slatted wagon with a cow looking out over the side
       box(c, l + 5, -88, L - 10, 58, 3, '#6b4a35'); c.save(); c.translate(22, -94);
       dot(c, -21, -5, 8, '#30343f', 5); dot(c, 21, -5, 8, '#30343f', 5); poly(c, [[-13, -14], [-17, -27], [-7, -17]], '#f3ead7'); poly(c, [[13, -14], [17, -27], [7, -17]], '#f3ead7'); dot(c, 0, 0, 18, '#fff'); dot(c, 8, -5, 8, '#30343f', 10); dot(c, 0, 12, 14, '#ffb3c1', 9); dot(c, -5, 12, 2, '#a85a6b'); dot(c, 5, 12, 2, '#a85a6b'); dot(c, -7, -3, 2.6, '#222'); dot(c, 7, -3, 2.6, '#fff'); dot(c, 7, -3, 1.6, '#222'); c.restore();
@@ -271,6 +275,7 @@
       [['#ffb3d1', -36], ['#fff6e6', -14], ['#8a5529', 8], ['#a8e6a1', 30]].forEach(function (s) { dot(c, s[1] + 3, -58, 7, s[0]); });
     }
     if (t === 'tender') { wheel(c, l + 28, 18, '#c9d0da', turn * 1.3); wheel(c, r - 28, 18, '#c9d0da', turn * 1.3); return; }
+    if (t === 'carriage') { [l + 32, r - 32].forEach(function (x) { dot(c, x, -18, 18, '#23262e'); dot(c, x, -18, 11, '#f3efe4'); dot(c, x + Math.cos(turn * 1.3) * 6, -18 + Math.sin(turn * 1.3) * 6, 2, '#c9c3b4'); }); return; } // plain painted wheels
     wheel(c, l + 32, 18, '#c9d0da', turn * 1.3); wheel(c, r - 32, 18, '#c9d0da', turn * 1.3);
   }
 
@@ -299,6 +304,7 @@
     box(c, l, -32, L, 64, 8, dark);
     if (t === 'coach') { box(c, l + 2, -33, L - 4, 66, 9, tube(c, -36, 36, col)); box(c, l + 8, -20, L - 16, 40, 8, '#f3ead7'); for (i = 0; i < 3; i++) dot(c, l + 35 + i * 45, 0, 8, '#d8cbb0'); }
     else if (t === 'saloon') { box(c, l + 1, -34, L - 2, 68, 12, tube(c, -56, 90, shade(col, 0.1))); box(c, l + 10, -22, L - 20, 44, 14, CREAM); for (i = 0; i < 4; i++) { box(c, l + 24 + i * 43, -9, 26, 18, 9, col); } }
+    else if (t === 'carriage') { box(c, l + 1, -34, L - 2, 68, 6, col); box(c, l + 10, -22, L - 20, 45, 6, '#d8d2c2'); box(c, l + 10, -22, L - 20, 40, 6, '#f3efe4'); box(c, l + 20, -12, L - 40, 5, 2, '#fff'); }
     else if (t === 'cattle') { box(c, l + 2, -33, L - 4, 66, 5, col); box(c, l + 9, -26, L - 18, 52, 3, '#d9b45a'); dot(c, -10, 2, 30, '#fff', 16); dot(c, -20, -3, 10, '#30343f', 7); dot(c, 4, 8, 7, '#30343f', 5); dot(c, 27, 0, 12, '#fff', 10); dot(c, 37, 0, 7, '#ffb3c1', 8); dot(c, 24, -12, 5, '#30343f'); dot(c, 24, 12, 5, '#30343f'); for (i = 0; i < 4; i++) box(c, l + 9 + i * (L - 25) / 3, -33, 7, 66, 1, '#fff'); }
     else if (t === 'double') { box(c, l + 1, -35, L - 2, 70, 9, tube(c, -40, 40, col)); box(c, l + 9, -26, L - 18, 52, 9, '#fff6e6'); box(c, l + 18, -5, L - 36, 10, 4, col); for (i = 0; i < 4; i++) { dot(c, l + 32 + i * 33, -16, 5, '#d8cbb0'); dot(c, l + 32 + i * 33, 16, 5, '#d8cbb0'); } }
     else if (t === 'tender') { box(c, l + 2, -33, L - 4, 66, 7, col); box(c, l + 2, -29, L - 4, 5, 0, '#ffd02e'); box(c, l + 2, 24, L - 4, 5, 0, '#ffd02e'); box(c, l + 12, -21, L - 24, 42, 5, '#17191f'); for (i = 0; i < 9; i++) dot(c, l + 21 + (i * 31 % (L - 42)), -12 + (i * 19 % 26), 7 + i % 3, i % 3 ? '#2b2f39' : '#3c4250'); }
