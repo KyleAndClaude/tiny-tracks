@@ -32,12 +32,14 @@
     diesel: { len: 185, col: '#f59a1c' }, express: { len: 205, col: '#e8443a' },
     saddle: { len: 165, col: '#ffd02e', smoke: true }, comet: { len: 230, col: '#9b5de5', smoke: true, tender: true },
     oldie: { len: 172, col: '#f59a1c', smoke: true }, shunter: { len: 150, col: '#2f7fe0' },
-    railcar: { len: 215, col: '#ff7eb6', seats: true }, tram: { len: 175, col: '#2fc0cf', seats: true }
+    railcar: { len: 215, col: '#ff7eb6', seats: true }, tram: { len: 175, col: '#2fc0cf', seats: true },
+    heron: { len: 188, col: '#17948f', smoke: true, tender: true }, plum: { len: 182, col: '#8e3b78', smoke: true }, goat: { len: 150, col: '#7fd6b0', smoke: true }
   };
   var WAGONS = {
     coach: { len: 160, col: '#e8443a' }, coal: { len: 145, col: '#4a5568' }, logs: { len: 150, col: '#2fa84f' }, tanker: { len: 150, col: '#2f7fe0' },
     mixer: { len: 145, col: '#f59a1c' }, zoo: { len: 150, col: '#2fa84f' }, gifts: { len: 145, col: '#9b5de5' }, icecream: { len: 145, col: '#ff7eb6' },
-    tender: { len: 112, col: '#9b5de5' }, 'double': { len: 162, col: '#e8443a' }
+    tender: { len: 112, col: '#9b5de5' }, 'double': { len: 162, col: '#e8443a' },
+    saloon: { len: 205, col: '#2b4583' }, cattle: { len: 150, col: '#f07f2e' }
   };
   var PAINTS = ['#e8443a', '#f59a1c', '#ffd02e', '#2fa84f', '#2f7fe0', '#9b5de5', '#ff7eb6', '#4a5568'];
   function def(t) { return ENGINES[t] || WAGONS[t]; }
@@ -105,6 +107,29 @@
       wheel(c, l + 48, 18, '#ffd02e', turn * 1.3); wheel(c, r - 48, 18, '#ffd02e', turn * 1.3);
     }
   };
+  var CREAM = '#fff3dc', COPPER = '#d9804a', GOLD = '#f2c14a', BROWN = '#7a4f35';
+  SIDES.heron = function (c, l, r, col, turn, dark) { // teal and cream, with a tall copper dome and chimney
+    box(c, l + 54, -90, r - l - 70, 58, 16, tube(c, -92, -30, col)); box(c, l + 54, -52, r - l - 72, 20, 4, CREAM); box(c, r - 40, -92, 30, 60, 14, tube(c, -94, -30, CREAM));
+    poly(c, [[r - 34, -90], [r - 18, -90], [r - 21, -122], [r - 31, -122]], tube(c, -124, -84, COPPER)); rr(c, r - 40, -131, 28, 11, 5); c.fillStyle = COPPER; c.fill();
+    rr(c, l + 78, -118, 28, 40, 14); c.fillStyle = tube(c, -122, -76, COPPER); c.fill(); dot(c, l + 87, -108, 4, '#ffd9bd'); [l + 68, l + 114].forEach(function (x) { box(c, x, -90, 5, 58, 1, COPPER); });
+    rr(c, l + 3, -112, 58, 80, 6); c.fillStyle = tube(c, -130, -10, col); c.fill(); box(c, l + 3, -52, 58, 20, 0, CREAM); rr(c, l + 15, -102, 34, 40, 16); c.fillStyle = COPPER; c.fill(); rr(c, l + 19, -98, 26, 32, 12); c.fillStyle = '#bfe6fb'; c.fill(); dot(c, l + 28, -88, 5, 'rgba(255,255,255,.75)');
+    c.beginPath(); c.moveTo(l - 5, -110); c.quadraticCurveTo(l + 32, -132, l + 69, -110); c.closePath(); c.fillStyle = CREAM; c.fill(); dot(c, r - 7, -66, 7, '#fff3b0');
+    wheel(c, l + 40, 28, COPPER, turn); wheel(c, l + 100, 28, COPPER, turn); wheel(c, r - 28, 16, CREAM, turn * 1.7); rod(c, l + 36, 68, 28, turn);
+  };
+  SIDES.plum = function (c, l, r, col, turn, dark) { // plum and gold, with long tanks down both sides
+    box(c, l + 50, -98, r - l - 64, 60, 16, tube(c, -100, -30, dark)); box(c, r - 34, -118, 17, 26, 3, dark); box(c, r - 38, -124, 25, 9, 4, GOLD); rr(c, r - 74, -110, 20, 20, 9); c.fillStyle = GOLD; c.fill();
+    box(c, l + 56, -86, r - l - 100, 54, 9, tube(c, -92, -20, col)); c.lineWidth = 3; c.strokeStyle = GOLD; rr(c, l + 63, -79, r - l - 114, 34, 7); c.stroke();
+    poly(c, [[l + 96, -62], [l + 104, -72], [l + 112, -62], [l + 104, -52]], GOLD); box(c, l + 2, -108, 60, 78, 6, tube(c, -124, -10, col)); glass(c, l + 11, -97, 42, 26); rr(c, l + 9, -62, 46, 20, 5); c.stroke();
+    c.beginPath(); c.moveTo(l - 6, -104); c.quadraticCurveTo(l - 2, -132, l + 32, -132); c.quadraticCurveTo(l + 66, -132, l + 70, -104); c.closePath(); c.fillStyle = shade(col, -0.35); c.fill(); box(c, l - 6, -108, 76, 6, 3, GOLD); dot(c, r - 9, -72, 8, '#fff3b0');
+    [l + 34, l + 86, l + 138].forEach(function (x) { wheel(c, x, 24, GOLD, turn); }); rod(c, l + 30, 112, 24, turn);
+  };
+  SIDES.goat = function (c, l, r, col, turn, dark) { // mint and brown: a little mountain engine whose boiler slopes to the front
+    poly(c, [[l + 40, -100], [r - 14, -72], [r - 14, -32], [l + 40, -32]], tube(c, -104, -26, col)); [[l + 62, -94], [l + 92, -86]].forEach(function (b) { poly(c, [[b[0], b[1]], [b[0] + 7, b[1] + 2], [b[0] + 7, -32], [b[0], -32]], BROWN); });
+    box(c, r - 26, -76, 18, 46, 5, BROWN); box(c, r - 37, -122, 16, 50, 3, BROWN); poly(c, [[r - 44, -122], [r - 14, -122], [r - 20, -134], [r - 38, -134]], shade(BROWN, -0.25)); rr(c, l + 72, -108, 17, 18, 8); c.fillStyle = GOLD; c.fill();
+    box(c, l + 2, -60, 46, 30, 5, tube(c, -64, -20, col)); [l + 4, l + 41].forEach(function (x) { box(c, x, -116, 6, 60, 2, BROWN); }); box(c, l + 14, -72, 16, 14, 4, '#e8443a');
+    box(c, l - 6, -124, 64, 12, 5, BROWN); box(c, l - 6, -115, 64, 5, 2, col); dot(c, r - 7, -58, 7, '#fff3b0');
+    [l + 28, 2, r - 26].forEach(function (x) { wheel(c, x, 19, BROWN, turn * 1.3); }); rod(c, l + 24, r - l - 46, 19, turn * 1.3);
+  };
   // The same engines from above.
   var TOPS = {
     saddle: function (c, l, r, col, dark) {
@@ -131,6 +156,18 @@
     tram: function (c, l, r, col) {
       box(c, l, -30, r - l, 60, 14, tube(c, -34, 34, col)); for (var i = 0, w = (r - l - 20) / 9; i < 9; i++) box(c, l + 10 + i * w, -35, w + 0.5, 70, i % 8 ? 0 : 5, i % 2 ? '#fff' : col); box(c, l + 10, -4, r - l - 20, 8, 3, '#ffd02e'); stroke(c, [[10, 0], [l + 30, 0]], 5, '#454b59'); dot(c, l + 30, 0, 7, '#e8443a'); dot(c, r - 5, 0, 6, '#fff3b0');
     }
+  };
+  TOPS.heron = function (c, l, r, col) {
+    box(c, l + 44, -30, r - l - 52, 60, 6, CREAM); box(c, l + 46, -24, r - l - 62, 48, 18, tube(c, -24, 24, col)); box(c, r - 40, -26, 30, 52, 12, tube(c, -28, 28, CREAM)); [l + 68, l + 114].forEach(function (x) { box(c, x, -24, 5, 48, 1, COPPER); });
+    dot(c, l + 92, 0, 15, COPPER); dot(c, l + 88, -5, 5, '#ffd9bd'); dot(c, r - 26, 0, 14, COPPER); dot(c, r - 26, 0, 8, '#0c0d10'); box(c, l - 2, -35, 62, 70, 12, tube(c, -40, 40, CREAM)); box(c, l + 26, -35, 6, 70, 0, col);
+  };
+  TOPS.plum = function (c, l, r, col, dark) {
+    box(c, l + 48, -18, r - l - 58, 36, 14, tube(c, -20, 20, dark)); [-34, 16].forEach(function (y) { box(c, l + 54, y, r - l - 98, 18, 6, col); box(c, l + 60, y + 7, r - l - 110, 4, 2, GOLD); });
+    dot(c, r - 64, 0, 10, GOLD); dot(c, r - 25, 0, 14, GOLD); dot(c, r - 25, 0, 9, '#0c0d10'); box(c, l - 2, -36, 66, 72, 14, tube(c, -56, 80, col)); box(c, l + 59, -36, 5, 72, 2, GOLD); box(c, l - 2, -36, 5, 72, 2, GOLD);
+  };
+  TOPS.goat = function (c, l, r, col) {
+    poly(c, [[l + 40, -29], [r - 10, -20], [r - 10, 20], [l + 40, 29]], tube(c, -30, 30, col)); box(c, l + 64, -26, 7, 52, 1, BROWN); box(c, l + 94, -23, 7, 46, 1, BROWN); dot(c, l + 80, 0, 9, GOLD);
+    dot(c, r - 29, 0, 14, BROWN); dot(c, r - 29, 0, 8, '#0c0d10'); box(c, l - 2, -35, 58, 70, 8, tube(c, -40, 40, BROWN)); box(c, l + 10, -4, 34, 8, 3, col);
   };
   // Side view. Rails at y = 0, facing right, centred on x = 0.
   function side(c, t, col, turn) {
@@ -183,6 +220,14 @@
       [['#f2c39a', '#7b4a2a'], ['#a86a42', '#2a1c16'], ['#ffdcbf', '#e2ab0c']].forEach(function (f, k) {
         var x = l + 33 + k * 47; dot(c, x, -66, 10, f[1]); dot(c, x, -63, 8.5, f[0]); dot(c, x - 3, -64, 1.4, '#222'); dot(c, x + 3, -64, 1.4, '#222');
       });
+    } else if (t === 'saloon') { // a long coach with big arched windows
+      box(c, l + 3, -104, L - 6, 74, 9, tube(c, -112, -20, col)); box(c, l + 3, -96, L - 6, 46, 0, CREAM); c.beginPath(); c.moveTo(l - 3, -100); c.quadraticCurveTo(l + 2, -118, l + 24, -118); c.lineTo(r - 24, -118); c.quadraticCurveTo(r - 2, -118, r + 3, -100); c.closePath(); c.fillStyle = shade(col, -0.25); c.fill();
+      for (i = 0; i < 4; i++) { var wx = l + 14 + i * 46; c.beginPath(); c.arc(wx + 19, -78, 19, Math.PI, 0); c.lineTo(wx + 38, -54); c.lineTo(wx, -54); c.closePath(); c.fillStyle = col; c.fill(); c.beginPath(); c.arc(wx + 19, -78, 15, Math.PI, 0); c.lineTo(wx + 34, -57); c.lineTo(wx + 4, -57); c.closePath(); c.fillStyle = '#bfe6fb'; c.fill(); if (i !== 2) rider(c, wx + 19, -67, i + 1); }
+      box(c, l + 3, -44, L - 6, 4, 0, GOLD);
+    } else if (t === 'cattle') { // a slatted wagon with a cow looking out over the side
+      box(c, l + 5, -88, L - 10, 58, 3, '#6b4a35'); c.save(); c.translate(22, -94);
+      dot(c, -21, -5, 8, '#30343f', 5); dot(c, 21, -5, 8, '#30343f', 5); poly(c, [[-13, -14], [-17, -27], [-7, -17]], '#f3ead7'); poly(c, [[13, -14], [17, -27], [7, -17]], '#f3ead7'); dot(c, 0, 0, 18, '#fff'); dot(c, 8, -5, 8, '#30343f', 10); dot(c, 0, 12, 14, '#ffb3c1', 9); dot(c, -5, 12, 2, '#a85a6b'); dot(c, 5, 12, 2, '#a85a6b'); dot(c, -7, -3, 2.6, '#222'); dot(c, 7, -3, 2.6, '#fff'); dot(c, 7, -3, 1.6, '#222'); c.restore();
+      [-78, -60, -42].forEach(function (y) { box(c, l + 3, y, L - 6, 11, 3, '#fff'); }); for (i = 0; i < 5; i++) box(c, l + 3 + i * (L - 15) / 4, -82, 9, 53, 3, tube(c, -90, -20, col));
     } else if (t === 'double') {
       box(c, l + 4, -138, L - 8, 108, 10, tube(c, -146, -20, col)); box(c, l + 4, -88, L - 8, 9, 0, '#fff6e6'); box(c, l - 1, -147, L + 2, 14, 7, '#f3ead7'); box(c, l + 4, -42, L - 8, 6, 2, '#ffd02e');
       for (i = 0; i < 3; i++) { glass(c, l + 16 + i * 47, -127, 35, 29); rider(c, l + 33 + i * 47, -107, i + 2); if (i) { glass(c, l + 16 + i * 47, -74, 35, 25); rider(c, l + 33 + i * 47, -57, i); } } box(c, l + 17, -76, 32, 46, 5, shade(col, -0.35)); box(c, l + 21, -72, 24, 26, 3, '#bfe6fb');
@@ -253,6 +298,8 @@
     }
     box(c, l, -32, L, 64, 8, dark);
     if (t === 'coach') { box(c, l + 2, -33, L - 4, 66, 9, tube(c, -36, 36, col)); box(c, l + 8, -20, L - 16, 40, 8, '#f3ead7'); for (i = 0; i < 3; i++) dot(c, l + 35 + i * 45, 0, 8, '#d8cbb0'); }
+    else if (t === 'saloon') { box(c, l + 1, -34, L - 2, 68, 12, tube(c, -56, 90, shade(col, 0.1))); box(c, l + 10, -22, L - 20, 44, 14, CREAM); for (i = 0; i < 4; i++) { box(c, l + 24 + i * 43, -9, 26, 18, 9, col); } }
+    else if (t === 'cattle') { box(c, l + 2, -33, L - 4, 66, 5, col); box(c, l + 9, -26, L - 18, 52, 3, '#d9b45a'); dot(c, -10, 2, 30, '#fff', 16); dot(c, -20, -3, 10, '#30343f', 7); dot(c, 4, 8, 7, '#30343f', 5); dot(c, 27, 0, 12, '#fff', 10); dot(c, 37, 0, 7, '#ffb3c1', 8); dot(c, 24, -12, 5, '#30343f'); dot(c, 24, 12, 5, '#30343f'); for (i = 0; i < 4; i++) box(c, l + 9 + i * (L - 25) / 3, -33, 7, 66, 1, '#fff'); }
     else if (t === 'double') { box(c, l + 1, -35, L - 2, 70, 9, tube(c, -40, 40, col)); box(c, l + 9, -26, L - 18, 52, 9, '#fff6e6'); box(c, l + 18, -5, L - 36, 10, 4, col); for (i = 0; i < 4; i++) { dot(c, l + 32 + i * 33, -16, 5, '#d8cbb0'); dot(c, l + 32 + i * 33, 16, 5, '#d8cbb0'); } }
     else if (t === 'tender') { box(c, l + 2, -33, L - 4, 66, 7, col); box(c, l + 2, -29, L - 4, 5, 0, '#ffd02e'); box(c, l + 2, 24, L - 4, 5, 0, '#ffd02e'); box(c, l + 12, -21, L - 24, 42, 5, '#17191f'); for (i = 0; i < 9; i++) dot(c, l + 21 + (i * 31 % (L - 42)), -12 + (i * 19 % 26), 7 + i % 3, i % 3 ? '#2b2f39' : '#3c4250'); }
     else if (t === 'coal') { box(c, l + 2, -33, L - 4, 66, 7, col); box(c, l + 10, -25, L - 20, 50, 5, '#17191f'); for (i = 0; i < 14; i++) dot(c, l + 20 + (i * 37 % (L - 42)), -16 + (i * 23 % 34), 8 + i % 4, i % 3 ? '#2b2f39' : '#3c4250'); }
@@ -613,7 +660,7 @@
       if (k === 'turntable') { var kn = dial(p, Math.PI / 4); knob(c, kn[0], kn[1], 0.5, 0); }
       c.translate(m[0], m[1]); c.scale(0.01, 0.01); if (k === 'turntable') deck(c, 0); if (k === 'drawbridge') { leaves(c, 150, 0.6, 0); } if (k === 'crane') boom(c, 1, 0.55, 1, '#2f7fe0'); over(c, p, 0.3, false);
     } else if (ITEMS[k]) { var it = ITEMS[k], f = S * 0.86 / Math.max(it.h, it.w || 0, 95); c.translate(0, it.h * f / 2); c.scale(f, f); it.draw(c); if (it.live) it.live(c, 0.4, 0); }
-    else { var d = def(k), tall = { oldie: 170, tram: 166, saddle: 142, 'double': 150 }[k] || 128, e = S * 0.88 / Math.max(d.len, tall, 145); c.translate(0, Math.max(S * 0.3, tall * e / 2)); c.scale(e, e); side(c, k, col || d.col, 0.4); }
+    else { var d = def(k), tall = { oldie: 170, tram: 166, saddle: 142, 'double': 150, goat: 138, plum: 136, heron: 136 }[k] || 128, e = S * 0.88 / Math.max(d.len, tall, 145); c.translate(0, Math.max(S * 0.3, tall * e / 2)); c.scale(e, e); side(c, k, col || d.col, 0.4); }
     c.restore();
   }
   root.Art = { shade: shade, rr: rr, box: box, dot: dot, poly: poly, stroke: stroke, ENGINES: ENGINES, WAGONS: WAGONS, PAINTS: PAINTS, def: def, side: side, top: top,

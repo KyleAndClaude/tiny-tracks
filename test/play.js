@@ -66,7 +66,7 @@ const url = 'file://' + path.resolve(__dirname, '../assets/index.html'), shots =
     run('the workshop changes the train, and it is all remembered', HD8, async t => {
       await t.tap('.card >> nth=2'); await t.wait(300); await t.tap('#bear'); await t.wait(500);
       await t.tap('[data-tab="5"]'); await t.tap('[data-k=shop]'); await t.wait(800); assert.equal((await t.state()).screen, 'shed');
-      await t.tap('[data-tab="1"]'); await t.tap('[data-k=zoo]'); await t.tap('[data-tab="0"]'); await t.tap('[data-k=diesel]'); await t.tap('[data-tab="2"]'); await t.tap('.cell >> nth=6'); await t.wait(900); await t.pic('workshop');
+      await t.tap('[data-tab="2"]'); await t.tap('[data-k=zoo]'); await t.tap('[data-tab="1"]'); await t.tap('[data-k=diesel]'); await t.tap('[data-tab="4"]'); await t.tap('.cell >> nth=6'); await t.wait(900); await t.pic('workshop');
       await t.tap('#big'); await t.wait(700); const s = await t.state(); assert.equal(s.screen, 'world'); assert.equal(s.trains.length, 1); assert.equal(s.trains[0].cars, 5);
       await t.pic('beach'); await t.tap('#goHome'); await t.wait(300); await t.p.reload(); await t.wait(400); await t.pic('home-saved'); await t.tap('.card >> nth=2'); await t.wait(300);
       const r = await t.state(); assert.equal(r.n, s.n); assert.equal(r.trains[0].cars, 5); assert.deepEqual(r.kinds, s.kinds);
@@ -140,16 +140,20 @@ const url = 'file://' + path.resolve(__dirname, '../assets/index.html'), shots =
     run('every engine and wagon can be built, and all of them run', HD8, async t => {
       await t.tap('.card'); await t.wait(300); await t.tap('[data-tab="5"]'); await t.pic('trains'); await t.tap('[data-k=shop]'); await t.wait(700);
       const slot = () => t.p.evaluate(() => JSON.parse(localStorage.tinytracks1).slots[0]), engines = await t.p.evaluate(() => Object.keys(Art.ENGINES));
-      await t.pic('engines'); assert.equal(engines.length, 10);
-      for (const k of engines) { await t.tap(`[data-k=${k}]`); await t.wait(500); const v = await slot(); assert.equal(v[0].t, k); assert.equal(v.filter(q => q.t === 'tender').length, k === 'comet' ? 1 : 0, 'only the big engine brings a tender'); }
-      await t.tap('[data-tab="1"]'); await t.pic('wagons'); for (const k of await t.p.evaluate(() => Object.keys(Art.WAGONS))) await t.tap(`[data-k=${k}]`); await t.wait(500); assert.equal((await slot()).length, 7);
+      await t.pic('engines'); assert.equal(engines.length, 13);
+      const smoky = await t.p.evaluate(() => Object.keys(Art.ENGINES).filter(k => Art.ENGINES[k].smoke));
+      for (const k of engines) { await t.tap(`[data-tab="${smoky.includes(k) ? 0 : 1}"]`); await t.tap(`[data-k=${k}]`); await t.wait(500); const v = await slot(); assert.equal(v[0].t, k); assert.equal(v.filter(q => q.t === 'tender').length, /comet|heron/.test(k) ? 1 : 0, 'only these two bring a tender'); }
+      await t.tap('[data-tab="2"]'); await t.tap('[data-k=saloon]'); await t.wait(500); assert.equal((await slot()).filter(q => q.t === 'saloon').length, 2, 'the long coaches come as a pair'); await t.wait(700); await t.pic('wagons');
+      const wagons = await t.p.evaluate(() => Object.keys(Art.WAGONS)); let made = 0;
+      for (const n of [2, 3]) { await t.tap(`[data-tab="${n}"]`); for (const k of wagons) if (await t.p.$(`.cell[data-k=${k}]`)) { made++; await t.tap(`[data-k=${k}]`); } }
+      await t.wait(500); assert.equal(made, wagons.length); assert.equal((await slot()).length, 7);
       await t.p.evaluate(() => {
         onBack(); const w = tiny.state().world; w.p.length = 0;
         Track.lay(17, 5, 0, ['hill', 'halt+', 'straight', 'curve+', 'curve+', 'straight', 'grand+', 'hill', 'curve+', 'curve+']).forEach((p, i) => { p.id = i + 1; w.p.push(p); }); onBack();
       });
       await t.wait(200); await t.tap('.card'); await t.wait(300); assert.equal((await t.state()).open, 0);
-      for (const batch of [engines.slice(0, 5), engines.slice(5)]) {
-        await t.p.evaluate(batch => batch.forEach((k, i) => { tiny.state().slots[i].splice(0, 9, { t: k, c: Art.ENGINES[k].col }, { t: 'double', c: '#e8443a' }); }), batch);
+      for (const batch of [engines.slice(0, 5), engines.slice(5, 10), engines.slice(8)]) {
+        await t.p.evaluate(batch => batch.forEach((k, i) => { tiny.state().slots[i].splice(0, 9, { t: k, c: Art.ENGINES[k].col }, { t: i % 2 ? 'saloon' : 'double', c: '#2b4583' }, { t: 'cattle', c: '#f07f2e' }); }), batch);
         await t.tap('[data-tab="5"]'); for (let i = 0; i < 5; i++) await t.tap(`.cell >> nth=${i}`); await t.wait(200); await t.tap('#big'); await t.wait(200); await t.pic('run-' + batch[0]);
         const r = await t.p.evaluate(() => {
           const s = tiny.state(), out = s.trains.map(t => ({ k: t.cars[0].t, far: 0, jump: 0, calls: 0 })), last = [];

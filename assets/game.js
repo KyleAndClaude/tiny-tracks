@@ -274,9 +274,9 @@
     for (var i = 0; i < kinds.length; i++) for (var j = 1; j < t.cars.length; j++) if (t.cars[j].t === kinds[i]) return j;
     return t.cars.length > 1 ? 1 : 0;
   }
-  var COACH = { coach: 1, 'double': 1 };
+  var COACH = { coach: 1, 'double': 1, saloon: 1 };
   function cargoCar(t) { return wagon(t, ['coal', 'gifts', 'logs', 'mixer', 'tanker', 'icecream', 'tender']); }
-  function lineUp(t, k) { return CALLS[k] ? (A.ENGINES[t.cars[0].t].seats && !t.cars.some(function (q) { return COACH[q.t]; }) ? 0 : wagon(t, ['coach', 'double'])) : k === 'crane' ? cargoCar(t) : 0; }
+  function lineUp(t, k) { return CALLS[k] ? (A.ENGINES[t.cars[0].t].seats && !t.cars.some(function (q) { return COACH[q.t]; }) ? 0 : wagon(t, ['coach', 'double', 'saloon'])) : k === 'crane' ? cargoCar(t) : 0; }
   function pose(t) {
     var n = network();
     t.pos = t.cars.map(function (q) {
@@ -593,7 +593,7 @@
       var x = L.v[n].x + (n && n === V.length - 1 || shed.all ? shed.slide : 0), y = L.y - Math.abs(Math.sin(h * 6.28)) * h * 40 * u;
       if (n) A.box(c, x + L.v[n].w / 2 - 6, L.y - 28 * L.k, 14 * L.k + 12, 7 * L.k, 3, '#30343f');
       c.save(); c.translate(x, y); c.scale(L.k, L.k); A.side(c, v.t, v.c, shed.turn); c.restore();
-      if (n === shed.sel && tab === 2) { var by = L.y - 165 * L.k - Math.abs(Math.sin(time * 4)) * 12 * u; A.poly(c, [[x - 20 * u, by - 22 * u], [x + 20 * u, by - 22 * u], [x, by + 6 * u]], '#e8443a'); }
+      if (n === shed.sel && tab === PAINT) { var by = L.y - 165 * L.k - Math.abs(Math.sin(time * 4)) * 12 * u; A.poly(c, [[x - 20 * u, by - 22 * u], [x + 20 * u, by - 22 * u], [x, by + 6 * u]], '#e8443a'); }
     });
     S.slots.forEach(function (s, n) { // which of the trains
       var b = shedBadge(n), on = n === shed.slot; A.dot(c, b.x, b.y + 4 * u, b.r, 'rgba(0,0,0,.2)'); A.dot(c, b.x, b.y, b.r, '#fff'); A.dot(c, b.x, b.y, b.r * 0.87, on ? '#ffd02e' : '#cfe8fb');
@@ -615,7 +615,8 @@
     else {
       if (V.length > MAX_WAGONS) V.pop(); var at = V.length;
       if (x !== undefined) { at = 1; shedLayout().v.forEach(function (q, i) { if (i && x < q.x) at = i + 1; }); }
-      V.splice(at, 0, v); shed.sel = at; if (x === undefined) shed.slide = -W * 0.45; else shed.hops[at] = 0.6; Sound.play('click');
+      V.splice(at, 0, v); if (k === 'saloon' && V.length <= MAX_WAGONS) V.splice(at, 0, { t: k, c: v.c }); // these come as a pair
+      shed.sel = at; if (x === undefined) shed.slide = -W * 0.45; else shed.hops[at] = 0.6; Sound.play('click');
     }
     save();
   }
@@ -623,6 +624,8 @@
   function burst(n, col) { var L = shedLayout(); for (var i = 0; i < 16; i++) bit('dot', L.v[n].x, L.y - 60 * L.k, (Math.random() - 0.5) * 7, -Math.random() * 5, 0.8, 0.2 + Math.random() * 0.2, col || A.PAINTS[i % 8]); }
 
   // ---- the tray ----------------------------------------------------------------------------------------
+  var PAINT = 4, FREIGHT = ['coal', 'logs', 'tanker', 'mixer', 'gifts', 'tender'], STEAM = Object.keys(A.ENGINES).filter(function (k) { return A.ENGINES[k].smoke; });
+  function not(list) { return function (k) { return list.indexOf(k) < 0; }; }
   var TRAYS = {
     world: [
       { pic: 'curve', col: '#e8443a', all: ['straight', 'curve', 'bend', 'short', 'switch', 'turntable', 'bridge', 'drawbridge', 'hill', 'crossing'] },
@@ -632,7 +635,8 @@
       { pic: 'girl', col: '#2f8fe8', all: ['girl', 'boy', 'cow', 'sheep', 'pig', 'duck', 'dog', 'giraffe'] },
       { pic: 'steam', col: '#9b5de5', all: ['#0', '#1', '#2', '#3', '#4', '#5', 'shop'] }
     ],
-    shed: [{ pic: 'steam', col: '#e8443a', all: Object.keys(A.ENGINES) }, { pic: 'coach', col: '#f59a1c', all: Object.keys(A.WAGONS) }, { pic: 'paint', col: '#35ad4c', all: A.PAINTS }]
+    shed: [{ pic: 'steam', col: '#e8443a', all: STEAM }, { pic: 'express', col: '#9b5de5', all: Object.keys(A.ENGINES).filter(not(STEAM)) },
+      { pic: 'coach', col: '#f59a1c', all: Object.keys(A.WAGONS).filter(not(FREIGHT)) }, { pic: 'coal', col: '#f7c524', all: FREIGHT }, { pic: 'paint', col: '#35ad4c', all: A.PAINTS }]
   };
   var PLAY = '<svg viewBox="0 0 24 24"><path d="M6 3v18l15-9z"/></svg>', GO = '<svg viewBox="0 0 44 24"><path d="M2 5h12v3h12V4h5v4h3l2 9h-3a4 4 0 0 0-7 0h-3a4 4 0 0 0-7 0h-3a4 4 0 0 0-7 0H2zm3 3v4h6V8z"/><circle cx="9" cy="19" r="3"/><circle cx="19.500" cy="19" r="3"/><circle cx="29.500" cy="19" r="3"/><path d="m37 6 6 5-6 5z"/></svg>';
   function pic(k, w, h) {
@@ -670,7 +674,7 @@
   function grab(e, k) {
     e.preventDefault(); Sound.start(); Sound.play('pick');
     if (k === 'shop') { openShed(chosenTrain ? chosenTrain.slot : 0); return; }
-    var kind = screen === 'shed' ? (tab === 2 ? 'paint' : 'car') : /^#\d$/.test(k) ? 'train' : T.KINDS[k] ? 'track' : 'item';
+    var kind = screen === 'shed' ? (tab === PAINT ? 'paint' : 'car') : /^#\d$/.test(k) ? 'train' : T.KINDS[k] ? 'track' : 'item';
     fingers.set(e.pointerId, { id: e.pointerId, from: 'tray', kind: kind, k: k, slot: +k[1], h: 0, side: lastSide, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
   }
   view.addEventListener('pointerdown', function (e) {
@@ -752,7 +756,7 @@
     if (screen === 'shed') {
       for (var n = 0; n < S.slots.length; n++) { var b = shedBadge(n); if (Math.hypot(b.x - f.x, b.y - f.y) < b.r * 1.15) { shed.slot = n; shed.sel = 0; shed.all = true; shed.slide = -W * 0.6; Sound.play('tap'); return; } }
       shed.all = false;
-      if (f.n >= 0) { var v = S.slots[shed.slot][f.n]; shed.sel = f.n; shed.hops[f.n] = 1; Sound.play({ steam: 'whistle', puffer: 'whistle', diesel: 'honk', express: 'honk', coach: 'giggle', 'double': 'giggle', tender: 'crunch', coal: 'crunch', logs: 'knock', tanker: 'bubble', mixer: 'whoosh', zoo: 'munch', gifts: 'sparkle', icecream: 'music' }[v.t] || horn(v.t)); }
+      if (f.n >= 0) { var v = S.slots[shed.slot][f.n]; shed.sel = f.n; shed.hops[f.n] = 1; Sound.play({ steam: 'whistle', puffer: 'whistle', diesel: 'honk', express: 'honk', coach: 'giggle', 'double': 'giggle', saloon: 'giggle', cattle: 'moo', tender: 'crunch', coal: 'crunch', logs: 'knock', tanker: 'bubble', mixer: 'whoosh', zoo: 'munch', gifts: 'sparkle', icecream: 'music' }[v.t] || horn(v.t)); }
       return;
     }
     if (f.kind === 'lever') { nextWay(f.piece); return; }
