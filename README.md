@@ -20,7 +20,7 @@ There is nothing to read, nothing to lose and no way to get stuck.
 - **Turntable:** the engine drives on, is turned round, and leaves by a different track each time. Pull the red knob round the ring to choose the way out.
 - **Water is fine:** track laid over water turns into a bridge.
 - **Workshop:** the hammer and spanner, or a tap on a train shed, open the workshop, with 13 engines, 13 wagons and paint. There are six trains to keep.
-- **Three places:** meadow, snow and beach. Each keeps its own railway, saved automatically.
+- **Three places:** meadow, snow and desert. Each keeps its own railway, saved automatically, and has its own buildings, plants, animals and people: igloos and polar bears in the snow, pyramids and camels in the desert. Hills, tunnels and track are snowy or sandy to match.
 
 To throw something away, drag it onto the tray. The blue arrow undoes. The broom clears the map, but only after a long press.
 
@@ -45,6 +45,7 @@ The game is plain JavaScript and canvas in `assets/`, with no libraries. Open `a
 |---|---|
 | `assets/track.js` | Track shapes, joining, the bear's route finder and train movement |
 | `assets/art.js` | All the drawings |
+| `assets/lands.js` | The toys that belong to the snow and the desert, and which toys each map offers |
 | `assets/sound.js` | All the sounds, made in code |
 | `assets/game.js` | Screens, touch, building, the workshop and play |
 

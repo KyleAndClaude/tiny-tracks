@@ -209,6 +209,28 @@ const url = 'file://' + path.resolve(__dirname, '../assets/index.html'), shots =
       assert.equal((await t.state()).items, before + 24); await t.tap('[data-tab="5"]'); await t.tap('.cell >> nth=1'); await t.tap('.cell >> nth=2'); await t.wait(900); await t.pic('busy');
       await t.tap('#big'); await t.wait(5000); await t.pic('busy-running');
     }),
+    ...[[1, 'snow', 'igloo'], [2, 'beach', 'pyramid']].map(([n, land, first]) => run(`every toy for the ${land}, and only those`, HD8, async t => {
+      const dry = await t.p.evaluate(([n, land]) => { // the toys waiting on the map stand on land, or float if they are boats
+        const q = tiny.fresh().worlds[n].i; return q.filter(i => { const D = Art.ITEMS[i.k]; return !D.any && !D.fly && Art.wet(land, i.x, i.y, D.water ? -0.6 : 0.2) !== !!D.water; });
+      }, [n, land]); assert.deepEqual(dry, []);
+      await t.tap(`.card >> nth=${n}`); await t.wait(300); await t.tap('#bear'); await t.wait(600);
+      const toys = await t.p.evaluate(l => Art.TOYS[l], land), before = (await t.state()).items; assert.equal(toys[0][0], first);
+      for (const [i, l] of toys.entries()) {
+        await t.tap(`[data-tab="${i + 2}"]`); assert.deepEqual(await t.p.evaluate(() => [...document.querySelectorAll('.cell')].map(b => b.dataset.k)), l);
+        for (const k of l) { assert.ok(await t.p.evaluate(k => !!Sound.has(Art.ITEMS[k].snd), k), k + ' makes a sound'); await t.tap(`[data-k=${k}]`); }
+      }
+      assert.equal((await t.state()).items, before + toys.flat().length); await t.tap('#big'); await t.wait(2500); await t.pic('toys-' + land);
+      await t.tap('#goHome'); await t.wait(300); await t.pic('home-' + land);
+    })),
+    run('older saves: toys nobody touched suit the map, and the rest stay', HD8, async t => {
+      const S = await t.p.evaluate(() => { const w = i => ({ p: [], t: [], i: i.map(a => ({ k: a[0], x: a[1], y: a[2] })) }), S = tiny.fresh(); delete S.lands;
+        S.worlds[1] = w([['pine', 14, 5], ['house', 40, 14], ['lighthouse', 26, 25], ['boat', 34, 23.5], ['boy', 17, 13], ['dog', 18.4, 13.4], ['rocks', 21, 21]]);
+        S.worlds[2] = w([['tent', 39, 7], ['wheel', 14, 7], ['cow', 30, 10]]); return JSON.stringify(S); });
+      await t.p.addInitScript(s => localStorage.setItem('tinytracks1', s), S);
+      await t.p.reload(); await t.wait(400);
+      const r = await t.p.evaluate(() => tiny.state().worlds.map(w => w.i.map(i => i.k)));
+      assert.ok(r[0].includes('cow') && r[0].includes('house')); assert.ok(r[1].includes('igloo') && r[1].includes('polar') && !r[1].includes('house')); assert.deepEqual(r[2], ['tent', 'pyramid', 'cow']);
+    }),
     ...[[1, HD8], [2, { width: 1280, height: 800 }], [3, { width: 1024, height: 600 }]].map(([seed, size]) => run(`random mashing, seed ${seed}, ${size.width}x${size.height}`, size, async t => {
       let q = seed * 7919; const rnd = n => (q = Math.imul(q, 1664525) + 1013904223 >>> 0) / 4294967296 * n;
       await t.tap(`.card >> nth=${seed - 1}`); await t.wait(300);

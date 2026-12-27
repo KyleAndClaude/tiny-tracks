@@ -372,8 +372,23 @@
     band(-0.43, 0.43, 'rgba(30,60,20,.25)', 0.05, 0.12); band(-0.4, 0.4, EDGE); band(-0.36, 0.36, WOOD); band(-0.34, -0.29, '#f7d9ac');
     [-0.19, 0.19].forEach(function (d) { band(d - 0.05, d + 0.05, GROOVE); band(d + 0.045, d + 0.07, '#fbe3bd'); });
   }
-  // Drawn in grid units. `wet(x, y)` says where a bridge is needed.
-  function track(c, p, wet) {
+  // Snow or sand that has blown up against the track. `in front` clumps lie on the wood itself, clear of the grooves.
+  var BLOWN = { snow: ['#ffffff', '#cfe0f0'], beach: ['#fbe9b4', '#dcb765'] };
+  function drift(c, P, th, wet, front) {
+    var col = BLOWN[th]; if (!col) return;
+    P.forEach(function (q) {
+      var L = []; q.pts.forEach(function (a, i) {
+        [-1, 1].forEach(function (d) {
+          var n = Math.abs(Math.sin(a[0] * 12.9 + a[1] * 78.2 + d * 3.7) * 437.5) % 1; if (i % 2 || n > (front ? 0.16 : 0.62)) return;
+          var o = d * (front ? 0.39 : 0.45), x = a[0] - Math.sin(a[2]) * o, y = a[1] + Math.cos(a[2]) * o; if (wet && wet(x, y)) return;
+          L.push([x, y, a[2], front ? 0.11 + n * 0.3 : 0.1 + n * 0.17]);
+        });
+      });
+      [1, 0].forEach(function (under) { L.forEach(function (b) { c.beginPath(); c.ellipse(b[0], b[1] + under * 0.035, b[3] * 1.5, b[3] * (front ? 0.5 : 0.8), b[2], 0, 7); c.fillStyle = col[under]; c.fill(); }); });
+    });
+  }
+  // Drawn in grid units. `wet(x, y)` says where a bridge is needed, `th` which map it is on.
+  function track(c, p, wet, th) {
     if (p.k === 'hill') { hillTrack(c, p); return; }
     var g = T.geo(p), P = p.k === 'turntable' ? g.paths.slice(0, 2) : p.k === 'drawbridge' ? banks(g.paths[0]) : g.paths;
     c.lineCap = 'butt'; c.lineJoin = 'round';
@@ -387,7 +402,8 @@
         stroke(c, off(q.pts, -0.53), 0.05, shade(col, 0.5));
       }
     });
-    wood(c, P);
+    var blown = BLOWN[th] && p.k !== 'bridge' && p.k !== 'turntable' && p.k !== 'crossing' && p.k !== 'drawbridge'; if (blown) drift(c, P, th, wet, false);
+    wood(c, P); if (blown) drift(c, P, th, wet, true);
   }
   // Where one line crosses another, the top one becomes a bridge, with stone arches for the line underneath.
   function overpass(c, X) {
@@ -452,7 +468,9 @@
   }
   // The part of a building that sits under the train, then the part above it. Local frame: x along the rails, 100 = 1 step.
   var BRICK = { station: ['#8d4a34', '#c9694a'], grand: ['#8d4a34', '#c9694a'], halt: ['#8a5529', '#d9a566'], police: ['#6d7480', '#aab3c0'], fire: ['#6d7480', '#b9bec8'], crane: ['#6d7480', '#aab3c0'] };
-  function under(c, p) {
+  var HILLS = { meadow: ['#6fb446', '#7fc650', '#92d65e', '#a8e572'], snow: ['#c3d8ec', '#d6e6f5', '#e8f2fb', '#ffffff'], beach: ['#d9ae5c', '#e5bf70', '#efd088', '#f8e0a4'] };
+  var MOUNDS = { meadow: ['#a5dc6a', '#6dbb48', '#3f8a35'], snow: ['#ffffff', '#e2eefa', '#a3bfd9'], beach: ['#f4cd86', '#dca455', '#a86f2f'] };
+  function under(c, p, th) {
     var i;
     if (BRICK[p.k]) {
       var s = p.side || 1; c.save(); c.scale(1, s);
@@ -469,26 +487,30 @@
       c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 4; [[-30, -110], [20, -70], [-26, 78], [24, 122]].forEach(function (w) { c.beginPath(); c.arc(w[0], w[1], 12, 3.6, 5.8); c.stroke(); });
     } else if (p.k === 'hill') {
       var L = T.geo(p).paths[0].len * 50; c.beginPath(); c.ellipse(5, 12, L * 0.93, 142, 0, 0, 7); c.fillStyle = 'rgba(20,40,20,.2)'; c.fill();
-      [[1, '#6fb446'], [0.8, '#7fc650'], [0.58, '#92d65e'], [0.34, '#a8e572']].forEach(function (k) { c.beginPath(); c.ellipse(0, 0, L * 0.92 * k[0], 138 * k[0], 0, 0, 7); c.fillStyle = k[1]; c.fill(); });
-      [[-0.5, 84, '#ff7eb6'], [0.35, -96, '#fff'], [0.55, 70, '#ffd02e'], [-0.3, -100, '#ffd02e'], [0.05, 112, '#fff']].forEach(function (f) { for (var j = 0; j < 5; j++) dot(c, f[0] * L + Math.cos(j * 1.257) * 6, f[1] + Math.sin(j * 1.257) * 6, 4.5, f[2]); dot(c, f[0] * L, f[1], 4, '#f59a1c'); });
+      var H = HILLS[th] || HILLS.meadow; [[1, H[0]], [0.8, H[1]], [0.58, H[2]], [0.34, H[3]]].forEach(function (k) { c.beginPath(); c.ellipse(0, 0, L * 0.92 * k[0], 138 * k[0], 0, 0, 7); c.fillStyle = k[1]; c.fill(); });
+      if (H !== HILLS.meadow) [[-0.5, 84], [0.35, -96], [0.5, 74], [-0.32, -98]].forEach(function (f, j) { if (th === 'snow') { c.save(); c.translate(f[0] * L, f[1] + 22); c.scale(0.34, 0.34); ITEMS.pine.draw(c, th); c.restore(); } else { c.save(); c.translate(f[0] * L, f[1] + 14); c.scale(0.3, 0.3); (j % 2 ? ITEMS.cactus : ITEMS.rocks).draw(c, th); c.restore(); } });
+      else [[-0.5, 84, '#ff7eb6'], [0.35, -96, '#fff'], [0.55, 70, '#ffd02e'], [-0.3, -100, '#ffd02e'], [0.05, 112, '#fff']].forEach(function (f) { for (var j = 0; j < 5; j++) dot(c, f[0] * L + Math.cos(j * 1.257) * 6, f[1] + Math.sin(j * 1.257) * 6, 4.5, f[2]); dot(c, f[0] * L, f[1], 4, '#f59a1c'); });
     } else if (p.k === 'turntable') { dot(c, 5, 12, 226, 'rgba(20,40,20,.2)'); dot(c, 0, 0, 225, '#454b59'); dot(c, 0, 0, 219, '#ffd02e'); c.lineWidth = 20; c.strokeStyle = '#454b59'; c.beginPath(); c.arc(0, 0, 208, 0, 7); c.stroke(); dot(c, 0, 0, 176, '#8b93a1'); dot(c, 0, 0, 168, '#5b6372');
     } else if (p.k === 'shed') { box(c, -138, -92, 276, 184, 10, '#6d7480'); box(c, -132, -86, 264, 172, 8, '#9aa3b0');
     } else if (p.k === 'wash') { box(c, -100, -78, 200, 156, 16, '#7fb7d8'); box(c, -92, -70, 184, 140, 12, '#a9d8f0'); }
   }
-  function over(c, p, t, near) {
+  function over(c, p, t, near, th) {
     var i, s = p.side || 1;
     if (p.k === 'station') {
       c.save(); c.scale(1, s);
       box(c, -92, 92, 190, 62, 9, 'rgba(20,30,20,.25)'); box(c, -96, 80, 192, 32, 7, '#3aa655'); box(c, -96, 110, 192, 32, 7, '#2b8443');
       for (i = -3; i < 4; i++) box(c, i * 27 - 1.5, 82, 3, 58, 1, 'rgba(255,255,255,.28)'); box(c, -98, 107, 196, 7, 3, '#fff6e6');
       dot(c, 0, 110, 21, '#fff'); dot(c, 0, 110, 17, '#2f3a4a'); dot(c, 0, 110, 14, '#fffdf5'); c.strokeStyle = '#2f3a4a'; c.lineWidth = 3; c.lineCap = 'round';
-      c.beginPath(); c.moveTo(0, 101); c.lineTo(0, 110); c.lineTo(7, 113); c.stroke(); c.restore();
+      c.beginPath(); c.moveTo(0, 101); c.lineTo(0, 110); c.lineTo(7, 113); c.stroke(); if (th === 'snow') patches(c, [[-78, 92, 20, 9], [-52, 88, 16, 6], [70, 128, 22, 10], [44, 134, 17, 6], [74, 90, 14, 6]]); c.restore();
     } else if (p.k === 'tunnel') {
       c.beginPath(); c.ellipse(4, 10, 122, 100, 0, 0, 7); c.fillStyle = 'rgba(20,40,20,.25)'; c.fill();
       [-1, 1].forEach(function (e) { box(c, e * 100 - 16, -58, 32, 116, 8, '#6d7480'); box(c, e * 100 - 11, -53, 22, 106, 6, '#9aa3b0'); for (i = -2; i < 3; i++) box(c, e * 100 - 11, i * 21 - 1, 22, 2.5, 0, '#6d7480'); });
       c.beginPath(); for (i = 0; i <= 48; i++) { var a = i / 48 * 6.2832, k = 1 + 0.05 * Math.sin(a * 7) + 0.03 * Math.sin(a * 11); c.lineTo(Math.cos(a) * 100 * k, Math.sin(a) * 92 * k); } c.closePath();
-      var g = c.createRadialGradient(-20, -26, 8, 0, 0, 112); g.addColorStop(0, '#a5dc6a'); g.addColorStop(0.55, '#6dbb48'); g.addColorStop(1, '#3f8a35'); c.fillStyle = g; c.fill();
-      [[-40, 30], [30, -42], [42, 34], [-10, -10], [-52, -28]].forEach(function (q, j) { dot(c, q[0], q[1], 13, '#4c9a3d'); dot(c, q[0] - 3, q[1] - 4, 9, '#7fcb55'); if (j % 2) dot(c, q[0] + 18, q[1] + 8, 4.5, '#ff7eb6'); });
+      var g = c.createRadialGradient(-20, -26, 8, 0, 0, 112); var M = MOUNDS[th] || MOUNDS.meadow; g.addColorStop(0, M[0]); g.addColorStop(0.55, M[1]); g.addColorStop(1, M[2]); c.fillStyle = g; c.fill();
+      var dots = [[-40, 30], [30, -42], [42, 34], [-10, -10], [-52, -28]];
+      if (th === 'snow') dots.forEach(function (q, j) { poly(c, [[q[0] - 15, q[1] + 12], [q[0], q[1] - 18], [q[0] + 15, q[1] + 12]], j % 2 ? '#26905a' : '#1f7a4d'); poly(c, [[q[0] - 6, q[1] - 6], [q[0], q[1] - 18], [q[0] + 6, q[1] - 6]], '#fff'); });
+      else if (th === 'beach') { c.save(); c.clip(); [-52, -18, 16, 50].forEach(function (y, j) { c.beginPath(); c.moveTo(-120, y); c.bezierCurveTo(-50, y - 14, 30, y + 16, 120, y - 4); c.strokeStyle = j % 2 ? 'rgba(255,236,190,.55)' : 'rgba(140,80,25,.25)'; c.lineWidth = 7; c.stroke(); }); c.restore(); dots.forEach(function (q, j) { if (j % 2) dot(c, q[0], q[1], 10, '#b9803e', 7); }); }
+      else dots.forEach(function (q, j) { dot(c, q[0], q[1], 13, '#4c9a3d'); dot(c, q[0] - 3, q[1] - 4, 9, '#7fcb55'); if (j % 2) dot(c, q[0] + 18, q[1] + 8, 4.5, '#ff7eb6'); });
     } else if (p.k === 'crossing') {
       var open = near ? 0 : 1; p._gate = p._gate === undefined ? open : p._gate + (open - p._gate) * 0.12;
       [-1, 1].forEach(function (e) {
@@ -502,6 +524,7 @@
       box(c, -134, -88, 268, 90, 6, '#e8604f'); box(c, -134, -2, 268, 90, 6, '#c33f33');
       for (i = -5; i < 6; i++) box(c, i * 24 - 1.5, -86, 3, 172, 0, 'rgba(0,0,0,.1)');
       [-78, 0, 78].forEach(function (x) { [-60, 28].forEach(function (y) { box(c, x - 25, y, 50, 32, 5, '#fff6e6'); box(c, x - 21, y + 4, 42, 24, 3, '#9adcf8'); poly(c, [[x - 12, y + 28], [x, y + 4], [x + 9, y + 4], [x - 3, y + 28]], 'rgba(255,255,255,.55)'); }); });
+      if (th === 'snow') patches(c, [[-112, -72, 24, 12], [-90, -80, 20, 7], [40, -76, 20, 9], [112, 70, 24, 13], [92, 80, 22, 7], [-40, 74, 22, 9], [114, -26, 14, 10]]);
       c.restore(); box(c, -138, -6, 276, 12, 5, '#fff6e6');
       [-1, 1].forEach(function (e) { box(c, e * 134 - 7, -92, 14, 46, 4, '#8a5529'); box(c, e * 134 - 7, 46, 14, 46, 4, '#8a5529'); });
     } else if (p.k === 'wash') {
@@ -594,7 +617,13 @@
     var q = T.geo(p).paths[0], m = T.at(q, q.len / 2), s = p.side || 1, nx = -Math.sin(m[2]) * s, ny = Math.cos(m[2]) * s, w = S.w / 100, h = S.h / 100;
     var d = 0.5 + (plat ? Math.max(0, ny) * 0.65 : 0) + Math.abs(nx) * w / 2 + Math.abs(ny) * h / 2; return { x: m[0] + nx * d, y: m[1] + ny * d + h / 2, w: w, h: h };
   }
-  function stand(c, p, t, near) { var a = standAt(p); if (!a) return; c.save(); c.translate(a.x, a.y); c.scale(0.01, 0.01); STANDS[p.k].draw(c, t, near); c.restore(); }
+  function patches(c, l) { l.forEach(function (a) { dot(c, a[0], a[1] + 3, a[2], 'rgba(120,150,185,.45)', a[3]); }); l.forEach(function (a) { dot(c, a[0], a[1], a[2], '#fff', a[3]); }); }
+  // Lines along the tops of the tall buildings, where snow settles.
+  var CAPS = {
+    grand: [[[-118, -90], [-42, -90]], [[42, -90], [118, -90]], [[-38, -143], [0, -179], [38, -143]]], halt: [[[-52, -109], [52, -109]]],
+    police: [[[-92, -101], [-46, -101]], [[-6, -101], [40, -101]], [[50, -75], [92, -75]]], fire: [[[-92, -97], [32, -97]], [[36, -138], [63, -165], [90, -138]]]
+  };
+  function stand(c, p, t, near, th) { var a = standAt(p); if (!a) return; c.save(); c.translate(a.x, a.y); c.scale(0.01, 0.01); STANDS[p.k].draw(c, t, near); if (th === 'snow') { c.lineCap = c.lineJoin = 'round'; CAPS[p.k].forEach(function (l) { stroke(c, l, 11, '#fff'); }); c.lineCap = 'butt'; c.lineJoin = 'miter'; } c.restore(); }
 
   // ---- scenery. Ground at y = 0, upright. ------------------------------------
   function person(c, shirt, legs, skin, hair, girl) {
@@ -704,7 +733,7 @@
   }
 
   // A square picture of anything in the toy box.
-  function icon(c, S, k, col) {
+  function icon(c, S, k, col, th) {
     c.save(); c.translate(S / 2, S / 2);
     if (T.KINDS[k]) {
       var p = { k: k, x: 0, y: 0, h: k === 'curve' || k === 'bend' ? 7 : 0, side: 1 }, g = T.geo(p), x0 = 9, x1 = -9, y0 = 9, y1 = -9;
@@ -712,16 +741,16 @@
       var z = S / ({ station: 3.7, crossing: 4.9, tunnel: 3.6, wash: 3.6, short: 2.5, bend: 2.9, curve: 4.9, turntable: 4.9, 'switch': 4, shed: 3.4, grand: 3.3, halt: 3.3, police: 3.3, fire: 3.3, crane: 3.4, drawbridge: 4.1, hill: 6.3 }[k] || 3.7), m = T.at(g.paths[0], g.paths[0].len / 2), up = STANDS[k];
       if (up) p.side = -1;
       c.scale(z, z); c.translate(-(x0 + x1) / 2, -(y0 + y1) / 2 - (k === 'station' || k === 'crane' ? 0.6 : 0) + (k === 'switch' ? 0.7 : 0) + (up ? 0.15 + up.h / 200 : 0));
-      c.save(); c.translate(m[0], m[1]); c.scale(0.01, 0.01); under(c, p); c.restore();
-      track(c, p); if (k !== 'hill') joints(c, p);
-      stand(c, p, 0.3, false);
+      c.save(); c.translate(m[0], m[1]); c.scale(0.01, 0.01); under(c, p, th); c.restore();
+      track(c, p, null, th); if (k !== 'hill') joints(c, p);
+      stand(c, p, 0.3, false, th);
       if (k === 'switch') { points(c, p, 0); slider(c, p, 0, 0); }
       if (k === 'turntable') { var kn = dial(p, Math.PI / 4); knob(c, kn[0], kn[1], 0.5, 0); }
-      c.translate(m[0], m[1]); c.scale(0.01, 0.01); if (k === 'turntable') deck(c, 0); if (k === 'drawbridge') { leaves(c, 150, 0.6, 0); } if (k === 'crane') boom(c, 1, 0.55, 1, '#2f7fe0'); over(c, p, 0.3, false);
-    } else if (ITEMS[k]) { var it = ITEMS[k], f = S * 0.86 / Math.max(it.h, it.w || 0, 95); c.translate(0, it.h * f / 2); c.scale(f, f); it.draw(c); if (it.live) it.live(c, 0.4, 0); }
+      c.translate(m[0], m[1]); c.scale(0.01, 0.01); if (k === 'turntable') deck(c, 0); if (k === 'drawbridge') { leaves(c, 150, 0.6, 0); } if (k === 'crane') boom(c, 1, 0.55, 1, '#2f7fe0'); over(c, p, 0.3, false, th);
+    } else if (ITEMS[k]) { var it = ITEMS[k], f = S * 0.86 / Math.max(it.h, it.w || 0, 95); c.translate(0, it.h * f / 2); c.scale(f, f); it.draw(c, th); if (it.live) it.live(c, 0.4, 0); }
     else { var d = def(k), tall = { oldie: 170, tram: 166, saddle: 142, 'double': 150, goat: 138, plum: 136, heron: 136 }[k] || 128, e = S * 0.88 / Math.max(d.len, tall, 145); c.translate(0, Math.max(S * 0.3, tall * e / 2)); c.scale(e, e); side(c, k, col || d.col, 0.4); }
     c.restore();
   }
   root.Art = { shade: shade, rr: rr, box: box, dot: dot, poly: poly, stroke: stroke, ENGINES: ENGINES, WAGONS: WAGONS, PAINTS: PAINTS, def: def, side: side, top: top,
-    logo: logo, steam: steam, name: name(), track: track, overpass: overpass, joints: joints, points: points, slider: slider, knob: knob, dial: dial, wayOut: wayOut, PORT: PORT, BESIDE: BESIDE, under: under, over: over, deck: deck, crate: crate, boom: boom, leaves: leaves, skiff: skiff, raise: raise, passenger: passenger, PEOPLE: PEOPLE, STANDS: STANDS, stand: stand, standAt: standAt, ITEMS: ITEMS, THEMES: THEMES, wet: wet, terrain: terrain, icon: icon };
+    shadow: shadow, legs: legs, face: face, person: person, glass: glass, logo: logo, steam: steam, name: name(), track: track, overpass: overpass, joints: joints, points: points, slider: slider, knob: knob, dial: dial, wayOut: wayOut, PORT: PORT, BESIDE: BESIDE, under: under, over: over, deck: deck, crate: crate, boom: boom, leaves: leaves, skiff: skiff, raise: raise, passenger: passenger, PEOPLE: PEOPLE, STANDS: STANDS, stand: stand, standAt: standAt, ITEMS: ITEMS, THEMES: THEMES, wet: wet, terrain: terrain, icon: icon };
 })(this);

@@ -11,7 +11,7 @@
   function fresh() {
     function scene(l) { return { p: [], t: [], i: l.map(function (a) { return { k: a[0], x: a[1], y: a[2] }; }) }; }
     return {
-      sound: true, speed: 1, zoom: true,
+      sound: true, speed: 1, zoom: true, lands: 1,
       slots: [
         [{ t: 'steam', c: '#2fa84f' }, { t: 'coal', c: '#4a5568' }, { t: 'coach', c: '#e8443a' }, { t: 'zoo', c: '#2fa84f' }],
         [{ t: 'puffer', c: '#2f7fe0' }, { t: 'tanker', c: '#f59a1c' }, { t: 'gifts', c: '#9b5de5' }],
@@ -22,15 +22,25 @@
       ],
       worlds: [
         scene([['tree', 14.5, 3.5], ['tree', 15.6, 4.3], ['apple', 37, 5], ['pine', 38.5, 15.5], ['pine', 39.8, 16.2], ['house', 40, 9], ['cow', 17, 12], ['flowers', 20, 15.6], ['barn', 4, 25], ['sheep', 7.5, 26], ['tree', 14, 25], ['boat', 24, 20], ['girl', 35.5, 12]]),
-        scene([['pine', 14, 5], ['pine', 15.2, 6], ['pine', 38, 6], ['pine', 39.4, 7], ['pine', 37, 13], ['house', 40, 14], ['lighthouse', 26, 25], ['boat', 34, 23.5], ['boy', 17, 13], ['dog', 18.4, 13.4], ['rocks', 21, 21]]),
-        scene([['tent', 38, 7], ['wheel', 14, 7], ['lighthouse', 40, 21], ['boat', 20, 28], ['boat', 32, 28.5], ['rocks', 10, 19], ['duck', 17, 18], ['balloon', 36, 14], ['boy', 35, 19]])
+        scene([['pine', 14, 5], ['pine', 15.2, 6], ['pine', 38, 6], ['pine', 39.4, 7], ['pine', 37, 13], ['igloo', 40, 14], ['cabin', 26, 25], ['iceberg', 34, 23.5], ['snowboy', 17, 13], ['husky', 18.4, 13.4], ['rocks', 21, 21], ['polar', 37, 9.5], ['penguin', 29.5, 19.3], ['penguin', 30.4, 19.7], ['snowman', 15.5, 10], ['seal', 38, 18]]),
+        scene([['nomad', 38, 7], ['pyramid', 14, 7], ['pyramid', 16.4, 8.2], ['beachhut', 40, 21], ['boat', 20, 28], ['boat', 32, 28.5], ['rocks', 10, 19], ['crab', 17, 18], ['balloon', 36, 14], ['sunboy', 35, 19], ['camel', 38.5, 10.8], ['palm', 9.8, 8.5], ['palm', 12.4, 21], ['cactus', 40.5, 14.5], ['fennec', 13.5, 12]])
       ]
     };
+  }
+  // Saves from before each map had its own toys: anything still exactly where the game first put it changes to suit the map. Toys the child placed or moved stay.
+  function dress() {
+    [[['house', 40, 14, 'igloo'], ['lighthouse', 26, 25, 'cabin'], ['boat', 34, 23.5, 'iceberg'], ['boy', 17, 13, 'snowboy'], ['dog', 18.4, 13.4, 'husky']],
+      [['tent', 38, 7, 'nomad'], ['wheel', 14, 7, 'pyramid'], ['lighthouse', 40, 21, 'beachhut'], ['duck', 17, 18, 'crab'], ['boy', 35, 19, 'sunboy']]].forEach(function (l, n) {
+      var w = S.worlds[n + 1], kept = 0;
+      w.i.forEach(function (it) { l.forEach(function (a) { if (it.k === a[0] && it.x === a[1] && it.y === a[2]) { it.k = a[3]; kept++; } }); });
+      if (!w.p.length && kept === l.length) { var have = w.i.map(function (it) { return it.x + ',' + it.y; }); fresh().worlds[n + 1].i.forEach(function (it) { if (have.indexOf(it.x + ',' + it.y) < 0) w.i.push(it); }); }
+    });
+    S.lands = 1;
   }
   var S = fresh();
   try {
     var old = JSON.parse(localStorage.getItem(KEY));
-    if (old && old.worlds && old.worlds.length === 3 && old.slots && old.slots.length >= 3) { old.slots = old.slots.concat(S.slots.slice(old.slots.length)); S = old; } // older saves had three trains
+    if (old && old.worlds && old.worlds.length === 3 && old.slots && old.slots.length >= 3) { old.slots = old.slots.concat(S.slots.slice(old.slots.length)); S = old; if (!S.lands) dress(); } // older saves had three trains
   } catch (e) { /* Nothing saved, or storage is off: start fresh. */ }
   function saveNow() { clearTimeout(saveTimer); saveTimer = 0; if (world) world.t = trains.map(freeze); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage is off */ } }
   function save() { if (!saveTimer) saveTimer = setTimeout(saveNow, 400); }
@@ -72,8 +82,8 @@
   // ---- pictures kept ready ------------------------------------------------------
   function bake(cv, th, pieces, scale) {
     var g = cv.getContext('2d'); g.setTransform(scale, 0, 0, scale, 0, 0);
-    pieces.forEach(function (p) { local(g, p, function () { A.under(g, p); }); });
-    pieces.forEach(function (p) { A.track(g, p, function (x, y) { return A.wet(th, x, y, 0.1); }); });
+    pieces.forEach(function (p) { local(g, p, function () { A.under(g, p, th); }); });
+    pieces.forEach(function (p) { A.track(g, p, function (x, y) { return A.wet(th, x, y, 0.1); }, th); });
     pieces.forEach(function (p) { if (p.k !== 'hill') A.joints(g, p); });
   }
   // What happens when a train calls at each kind of stop: how long, which sound, and what floats up.
@@ -251,7 +261,7 @@
     hop(); taught = 9;
     var l = world.p.length ? bridgeGap() : starter();
     if (l && l.length) { remember(); Sound.play('sparkle'); addPieces(l); if (!trains.length) sendTrain(0); }
-    else { var K = Object.keys(A.ITEMS); tapItem(K[Math.floor(Math.random() * K.length)]); }
+    else { var K = [].concat.apply([], A.TOYS[theme]); tapItem(K[Math.floor(Math.random() * K.length)]); }
   }
 
   // ---- trains ---------------------------------------------------------------------------
@@ -560,8 +570,8 @@
     });
     fingers.forEach(function (f) { if (f.lifted) drawHeld(f); });
   }
-  function above(p, by) { A.stand(c, p, time, by); local(c, p, function () { A.over(c, p, time, by); }); }
-  function piece(p) { local(c, p, function () { A.under(c, p); }); A.track(c, p, function (x, y) { return A.wet(theme, x, y, 0.1); }); if (p.k !== 'hill') A.joints(c, p); if (p.k === 'turntable') local(c, p, function () { A.deck(c, 0); }); if (p.k === 'switch') A.points(c, p, time); if (p.k === 'switch' || p.k === 'turntable') drawLever(p, 0); if (p.k === 'drawbridge') drawBridge(p); above(p, false); if (p.k === 'crane') drawCrane(p); if (CALLS[p.k] && p.id) drawCrowd(p); }
+  function above(p, by) { A.stand(c, p, time, by, theme); local(c, p, function () { A.over(c, p, time, by, theme); }); }
+  function piece(p) { local(c, p, function () { A.under(c, p, theme); }); A.track(c, p, function (x, y) { return A.wet(theme, x, y, 0.1); }, theme); if (p.k !== 'hill') A.joints(c, p); if (p.k === 'turntable') local(c, p, function () { A.deck(c, 0); }); if (p.k === 'switch') A.points(c, p, time); if (p.k === 'switch' || p.k === 'turntable') drawLever(p, 0); if (p.k === 'drawbridge') drawBridge(p); above(p, false); if (p.k === 'crane') drawCrane(p); if (CALLS[p.k] && p.id) drawCrowd(p); }
   function item(it, x, y) {
     var D = A.ITEMS[it.k], a = it.act || 0, up = Math.abs(Math.sin(a * Math.PI * 3)) * a * (D.pal ? 0.55 : 0.12), sq = 1 + Math.sin(a * 20) * a * 0.1;
     if (D.fly) up += 0.5 + Math.sin(time * 1.3 + it.x) * 0.15; if (D.water) up += Math.sin(time * 2 + it.x) * 0.04;
@@ -663,9 +673,7 @@
     world: [
       { pic: 'curve', col: '#e8443a', all: ['straight', 'curve', 'bend', 'short', 'switch', 'turntable', 'bridge', 'drawbridge', 'hill', 'crossing'] },
       { pic: 'police', col: '#f7c524', all: ['station', 'grand', 'halt', 'shed', 'police', 'fire', 'tunnel', 'wash', 'crane'] },
-      { pic: 'house', col: '#ff7eb6', all: ['house', 'barn', 'castle', 'bakery', 'windmill', 'lighthouse', 'tent', 'wheel'] },
-      { pic: 'tree', col: '#35ad4c', all: ['tree', 'pine', 'apple', 'flowers', 'mushroom', 'rocks', 'boat', 'balloon'] },
-      { pic: 'girl', col: '#2f8fe8', all: ['girl', 'boy', 'cow', 'sheep', 'pig', 'duck', 'dog', 'giraffe'] },
+      { toys: 0, col: '#ff7eb6' }, { toys: 1, col: '#35ad4c' }, { toys: 2, col: '#2f8fe8' }, // each map has its own: see lands.js
       { pic: 'steam', col: '#9b5de5', all: ['#0', '#1', '#2', '#3', '#4', '#5', 'shop'] }
     ],
     shed: [{ pic: 'steam', col: '#e8443a', all: STEAM }, { pic: 'express', col: '#9b5de5', all: Object.keys(A.ENGINES).filter(not(STEAM)) },
@@ -684,12 +692,12 @@
         row.forEach(function (v) { var l = A.def(v.t).len * z; g.save(); g.translate(x - l / 2, y); g.scale(z, z); A.side(g, v.t, v.c, 0); g.restore(); x -= l + 14 * z; });
       });
     } else if (k === 'shop') { g.save(); g.translate(cv.width / 2, cv.height / 2); var s = cv.height / 130; g.scale(s, s); g.rotate(0.75); A.box(g, -8, -34, 16, 84, 7, '#e9bd84'); A.box(g, -28, -52, 56, 26, 7, '#dfe4ec'); g.rotate(-1.5); A.box(g, -7, -24, 14, 74, 6, '#ffd02e'); A.dot(g, 0, -34, 21, '#ffd02e'); A.box(g, -8, -62, 16, 30, 3, '#2f8fe8'); g.restore(); }
-    else A.icon(g, cv.width, k);
+    else A.icon(g, cv.width, k, '', theme);
     return cv;
   }
   function tray() {
     if (screen === 'home') return;
-    var set = TRAYS[screen], tabs = $('tabs'), cells = $('cells'); if (tab >= set.length) tab = 0;
+    var set = TRAYS[screen].map(function (s) { var l = s.all || A.TOYS[theme][s.toys]; return { pic: s.pic || l[0], col: s.col, all: l }; }), tabs = $('tabs'), cells = $('cells'); if (tab >= set.length) tab = 0;
     tabs.innerHTML = cells.innerHTML = '';
     set.forEach(function (s, i) {
       var b = document.createElement('button'); b.className = 'tab' + (i === tab ? ' on' : ''); b.style.background = s.col; b.setAttribute('aria-label', s.pic); b.dataset.tab = i; b.appendChild(pic(s.pic, 3.5, 3.5));
@@ -886,12 +894,13 @@
       cv.width = Math.round(15 * R * px); cv.height = Math.round(12.4 * R * px); k = cv.width / 17;
       var at = w.p.length ? T.centre(w.p[0]) : [27, 9], ox = Math.max(0, Math.min(T.W - 17, at[0] - 8.5)), oy = Math.max(0, Math.min(T.H - 14.1, at[1] - 5.5));
       var big = document.createElement('canvas'); big.width = T.W * k; big.height = T.H * k; var q = big.getContext('2d'); q.scale(k, k); A.terrain(q, th); bake(big, th, w.p, k);
-      w.p.forEach(function (p) { if (p.k === 'switch') { A.points(q, p, 0); A.slider(q, p, p.sw ? 1 : 0, 0); } A.stand(q, p, 0, false); local(q, p, function () { if (p.k === 'turntable') A.deck(q, 0); if (p.k === 'drawbridge') A.leaves(q, T.geo(p).paths[0].len * 50, 0, 0); if (p.k === 'crane') A.boom(q, p.side || 1, 0, 0, ''); A.over(q, p, 0, false); }); });
+      w.p.forEach(function (p) { if (p.k === 'switch') { A.points(q, p, 0); A.slider(q, p, p.sw ? 1 : 0, 0); } A.stand(q, p, 0, false, th); local(q, p, function () { if (p.k === 'turntable') A.deck(q, 0); if (p.k === 'drawbridge') A.leaves(q, T.geo(p).paths[0].len * 50, 0, 0); if (p.k === 'crane') A.boom(q, p.side || 1, 0, 0, ''); A.over(q, p, 0, false, th); }); });
       T.crossings(T.network(w.p), lifted).forEach(function (b) { A.overpass(q, b); });
       w.i.forEach(function (it) { q.save(); q.translate(it.x, it.y); q.scale(0.01 * BIG, 0.01 * BIG); A.ITEMS[it.k].draw(q, th); if (A.ITEMS[it.k].live) A.ITEMS[it.k].live(q, 0.4, 0); q.restore(); });
       g.drawImage(big, -ox * k, -oy * k); b.appendChild(cv);
-      if (!w.p.length) [['tree', 'cow', 'barn'], ['pine', 'dog', 'lighthouse'], ['tent', 'duck', 'balloon']][n].forEach(function (f, i) { // nothing built yet: show what lives here
-        var D = A.ITEMS[f], z = cv.height * [0.62, 0.36, 0.74][i] / D.h; g.save(); g.translate(cv.width * [0.27, 0.5, 0.75][i], cv.height * [0.8, 0.94, 0.84][i]); g.scale(z, z); D.draw(g, th); g.restore();
+      if (!w.p.length) [ // toy, height, across, down
+        [['tree', 0.62, 0.27, 0.8], ['cow', 0.36, 0.5, 0.94], ['barn', 0.74, 0.75, 0.84]], [['pine', 0.6, 0.18, 0.72], ['igloo', 0.46, 0.63, 0.68], ['polar', 0.44, 0.38, 0.94]], [['palm', 0.66, 0.2, 0.76], ['pyramid', 0.58, 0.64, 0.7], ['camel', 0.5, 0.42, 0.95]]][n].forEach(function (f) { // nothing built yet: show what lives here
+        var D = A.ITEMS[f[0]], z = cv.height * f[1] / D.h; g.save(); g.translate(cv.width * f[2], cv.height * f[3]); g.scale(z, z); D.draw(g, th); g.restore();
       });
       b.addEventListener('pointerdown', function (e) { e.preventDefault(); Sound.start(); Sound.play('tap'); setTimeout(function () { if (screen === 'home') openWorld(n); }, 130); }); $('cards').appendChild(b);
     });
@@ -958,6 +967,6 @@
   // The Android back gesture steps back a screen. On the home screen it does nothing, so little hands stay in the game.
   window.onBack = function () { if ($('settings').className) settings(false); else if (screen === 'shed') leaveShed(false); else if (playing) setPlay(false); else if (screen === 'world') goHome(); };
   window.onSleep = function (s) { if (s) saveNow(); Sound.sleep(s); };
-  window.tiny = { step: function () { trains.forEach(function (t) { runTrain(t, 1 / 40); }); machines(1 / 40); }, knob: function (id) { var q = knobAt(network().get(id)); return [sx(q[0]), sy(q[1])]; }, lift: function (id) { return liftBridge(network().get(id)); }, opened: function (id) { return opened(network().get(id)); }, state: function () { return { slots: S.slots, bridges: world ? bridges() : [], screen: screen, playing: playing, world: world, trains: trains, cam: cam, zoom: zoom, sx: sx, sy: sy, open: world ? T.openEnds(world.p).length : 0 }; } };
+  window.tiny = { fresh: fresh, step: function () { trains.forEach(function (t) { runTrain(t, 1 / 40); }); machines(1 / 40); }, knob: function (id) { var q = knobAt(network().get(id)); return [sx(q[0]), sy(q[1])]; }, lift: function (id) { return liftBridge(network().get(id)); }, opened: function (id) { return opened(network().get(id)); }, state: function () { return { slots: S.slots, worlds: S.worlds, bridges: world ? bridges() : [], screen: screen, playing: playing, world: world, trains: trains, cam: cam, zoom: zoom, sx: sx, sy: sy, open: world ? T.openEnds(world.p).length : 0 }; } };
   Sound.set(S.sound); soundIcon(); resize(); requestAnimationFrame(frame);
 })();

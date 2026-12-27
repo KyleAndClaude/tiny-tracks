@@ -60,6 +60,10 @@
     ratchet: function () { for (var i = 0; i < 9; i++) { hiss(1500, 4, i * 0.13, 0.04, 0.6); tone('square', 120, i * 0.13, 0.04, 0.08, 90); } },
     hammer: function () { [0, 0.24, 0.48, 0.95, 1.19].forEach(function (t) { tone('triangle', 1250, t, 0.12, 0.2, 1100); hiss(2600, 5, t, 0.05, 0.4); }); },
     giggle: function () { [0, 0.13, 0.26, 0.4].forEach(function (t, i) { tone('triangle', 640 + (i % 2) * 130, t, 0.11, 0.28, 820, 0.02); }); },
+    growl: function () { voice(95, 70, 0, 0.9, 1.3, 300, [22, 16]); hiss(300, 1, 0, 0.7, 0.25, 200); }, grumble: function () { voice(120, 88, 0, 0.55, 1.2, 380, [14, 24]); voice(135, 80, 0.6, 0.7, 1.2, 420, [12, 26]); },
+    peep: function () { [0, 0.16, 0.34].forEach(function (t) { tone('triangle', 1150, t, 0.11, 0.2, 1500, 0.02); }); }, yip: function () { [0, 0.2].forEach(function (t) { voice(620, 900, t, 0.12, 0.9, 1500); }); },
+    bark: function () { [0, 0.26, 0.5].forEach(function (t) { voice(230, 175, t, 0.17, 1.2, 760, [30, 40]); }); }, jingle: function () { for (var i = 0; i < 7; i++) { tone('sine', i % 2 ? 2637 : 3136, i * 0.12, 0.16, 0.12); tone('sine', 5270, i * 0.12, 0.07, 0.04); } },
+    snip: function () { [0, 0.13, 0.32, 0.45].forEach(function (t) { hiss(2800, 4, t, 0.04, 0.8); tone('square', 420, t, 0.03, 0.1, 260); }); },
     moo: function () { voice(165, 118, 0, 1, 1, 420, [5, 3]); }, baa: function () { voice(330, 290, 0, 0.75, 0.9, 900, [9, 28]); }, oink: function () { [0, 0.22].forEach(function (t) { voice(150, 230, t, 0.16, 1, 700, [38, 50]); hiss(900, 2, t, 0.14, 0.3); }); },
     quack: function () { [0, 0.2, 0.36].forEach(function (t) { voice(330, 210, t, 0.14, 1, 1250); }); }, woof: function () { [0, 0.25].forEach(function (t) { voice(260, 130, t, 0.13, 1.2, 620); hiss(700, 1, t, 0.08, 0.4); }); },
     munch: function () { [0, 0.18, 0.36].forEach(function (t) { hiss(1100, 2, t, 0.08, 0.5); }); tone('sine', 300, 0.55, 0.35, 0.25, 370); }
@@ -68,6 +72,7 @@
     start: start, isOn: function () { return on; },
     set: function (v) { on = v; if (out) out.gain.value = v ? 0.5 : 0; },
     sleep: function (s) { if (ctx) { if (s) ctx.suspend(); else ctx.resume(); } },
+    has: function (n) { return !!S[n]; },
     play: function (n, v) {
       if (!ctx || !on || !S[n] || ctx.state !== 'running') return;
       if (last[n] && ctx.currentTime - last[n] < 0.045) return;
