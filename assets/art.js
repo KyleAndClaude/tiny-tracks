@@ -174,14 +174,30 @@
   // ---- track ----------------------------------------------------------------
   function off(pts, d) { return pts.map(function (p) { return [p[0] - Math.sin(p[2]) * d, p[1] + Math.cos(p[2]) * d]; }); }
   var WOOD = '#e9bd84', EDGE = '#a9713c', GROOVE = '#b07a45';
+  // A drawbridge only has fixed track at its two ends. The middle is drawn live, by leaves().
+  var BANK = 0.55;
+  function banks(q) { return [[0, BANK], [q.len - BANK, q.len]].map(function (e) { return { pts: [T.at(q, e[0]), T.at(q, (e[0] + e[1]) / 2), T.at(q, e[1])] }; }); }
+  // High ground is drawn a little further up the screen, and bigger.
+  var LIFT = 0.75, GROW = 0.22;
+  function raise(p, s, pt) { var z = T.height(p, s)[0]; return [pt[0], pt[1] - z * LIFT, pt[2], 1 + z * GROW]; }
+  function hillTrack(c, p) {
+    var q = T.geo(p).paths[0], pts = [], i;
+    for (i = 0; i <= 28; i++) pts.push(raise(p, q.len * i / 28, T.at(q, q.len * i / 28)));
+    function band(a, b, col, dx, dy) {
+      c.beginPath(); [a, b].forEach(function (d, k) { (k ? pts.slice().reverse() : pts).forEach(function (o) { c.lineTo(o[0] - Math.sin(o[2]) * d * o[3] + (dx || 0), o[1] + Math.cos(o[2]) * d * o[3] + (dy || 0)); }); }); c.closePath(); c.fillStyle = col; c.fill();
+    }
+    band(-0.43, 0.43, 'rgba(30,60,20,.25)', 0.05, 0.12); band(-0.4, 0.4, EDGE); band(-0.36, 0.36, WOOD); band(-0.34, -0.29, '#f7d9ac');
+    [-0.19, 0.19].forEach(function (d) { band(d - 0.05, d + 0.05, GROOVE); band(d + 0.045, d + 0.07, '#fbe3bd'); });
+  }
   // Drawn in grid units. `wet(x, y)` says where a bridge is needed.
   function track(c, p, wet) {
-    var g = T.geo(p), P = p.k === 'turntable' ? g.paths.slice(0, 2) : g.paths;
+    if (p.k === 'hill') { hillTrack(c, p); return; }
+    var g = T.geo(p), P = p.k === 'turntable' ? g.paths.slice(0, 2) : p.k === 'drawbridge' ? banks(g.paths[0]) : g.paths;
     c.lineCap = 'butt'; c.lineJoin = 'round';
     P.forEach(function (q) { stroke(c, off(q.pts, 0).map(function (a) { return [a[0] + 0.05, a[1] + 0.1]; }), 0.86, 'rgba(30,40,20,.22)'); });
     P.forEach(function (q) {
       var mid = wet && q.pts.some(function (a) { return wet(a[0], a[1]); });
-      if (mid || p.k === 'bridge') {
+      if (p.k !== 'drawbridge' && (mid || p.k === 'bridge')) {
         var col = p.k === 'bridge' ? '#2f7fe0' : '#e8443a';
         stroke(c, q.pts.map(function (a) { return [a[0] + 0.08, a[1] + 0.22]; }), 1.2, 'rgba(10,40,70,.25)');
         stroke(c, q.pts, 1.26, shade(col, -0.35)); stroke(c, q.pts, 1.14, col);
@@ -203,7 +219,7 @@
     });
   }
   // The part of a building that sits under the train, then the part above it. Local frame: x along the rails, 100 = 1 step.
-  var BRICK = { station: ['#8d4a34', '#c9694a'], grand: ['#8d4a34', '#c9694a'], halt: ['#8a5529', '#d9a566'], police: ['#6d7480', '#aab3c0'], fire: ['#6d7480', '#b9bec8'] };
+  var BRICK = { station: ['#8d4a34', '#c9694a'], grand: ['#8d4a34', '#c9694a'], halt: ['#8a5529', '#d9a566'], police: ['#6d7480', '#aab3c0'], fire: ['#6d7480', '#b9bec8'], crane: ['#6d7480', '#aab3c0'] };
   function under(c, p) {
     var i;
     if (BRICK[p.k]) {
@@ -211,9 +227,18 @@
       box(c, -138, 42, 276, 106, 8, BRICK[p.k][0]); box(c, -134, 46, 268, 98, 6, BRICK[p.k][1]);
       c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2.5;
       for (i = -4; i < 5; i++) { c.beginPath(); c.moveTo(i * 28, 58); c.lineTo(i * 28, 144); c.stroke(); } for (i = 0; i < 3; i++) { c.beginPath(); c.moveTo(-134, 80 + i * 22); c.lineTo(134, 80 + i * 22); c.stroke(); }
-      box(c, -134, 46, 268, 11, 3, '#fff6e6'); c.restore();
+      box(c, -134, 46, 268, 11, 3, '#fff6e6');
+      if (p.k === 'crane') { dot(c, 3, 104, 34, 'rgba(0,0,0,.2)'); dot(c, 0, 100, 32, '#454b59'); [[96, 82, '#2f7fe0'], [112, 116, '#e8443a'], [78, 118, '#2fa84f'], [-100, 80, '#ffd02e'], [-86, 112, '#9b5de5']].forEach(function (b) { crate(c, b[0], b[1], 32, b[2]); }); }
+      c.restore();
     } else if (p.k === 'crossing') {
       box(c, -48, -150, 96, 300, 10, '#6d7480'); for (i = -3; i < 4; i++) if (Math.abs(i) > 0) box(c, -4, i * 46 - 13, 8, 26, 3, '#fff');
+    } else if (p.k === 'drawbridge') { // its own little canal, so it works on dry land too
+      box(c, -92, -172, 184, 344, 40, '#f0e08a'); box(c, -78, -160, 156, 320, 32, '#3d8fc4'); box(c, -62, -148, 124, 296, 26, '#3380b5');
+      c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 4; [[-30, -110], [20, -70], [-26, 78], [24, 122]].forEach(function (w) { c.beginPath(); c.arc(w[0], w[1], 12, 3.6, 5.8); c.stroke(); });
+    } else if (p.k === 'hill') {
+      var L = T.geo(p).paths[0].len * 50; c.beginPath(); c.ellipse(5, 12, L * 0.93, 142, 0, 0, 7); c.fillStyle = 'rgba(20,40,20,.2)'; c.fill();
+      [[1, '#6fb446'], [0.8, '#7fc650'], [0.58, '#92d65e'], [0.34, '#a8e572']].forEach(function (k) { c.beginPath(); c.ellipse(0, 0, L * 0.92 * k[0], 138 * k[0], 0, 0, 7); c.fillStyle = k[1]; c.fill(); });
+      [[-0.5, 84, '#ff7eb6'], [0.35, -96, '#fff'], [0.55, 70, '#ffd02e'], [-0.3, -100, '#ffd02e'], [0.05, 112, '#fff']].forEach(function (f) { for (var j = 0; j < 5; j++) dot(c, f[0] * L + Math.cos(j * 1.257) * 6, f[1] + Math.sin(j * 1.257) * 6, 4.5, f[2]); dot(c, f[0] * L, f[1], 4, '#f59a1c'); });
     } else if (p.k === 'turntable') { dot(c, 5, 12, 178, 'rgba(20,40,20,.22)'); dot(c, 0, 0, 176, '#8b93a1'); dot(c, 0, 0, 168, '#5b6372');
     } else if (p.k === 'shed') { box(c, -138, -92, 276, 184, 10, '#6d7480'); box(c, -132, -86, 264, 172, 8, '#9aa3b0');
     } else if (p.k === 'wash') { box(c, -100, -78, 200, 156, 16, '#7fb7d8'); box(c, -92, -70, 184, 140, 12, '#a9d8f0'); }
@@ -256,6 +281,35 @@
     }
   }
 
+  function crate(c, x, y, w, col) {
+    box(c, x - w / 2 + 2, y - w / 2 + 4, w, w, 4, 'rgba(0,0,0,.22)'); box(c, x - w / 2, y - w / 2, w, w, 4, shade(col, -0.3)); box(c, x - w * 0.4, y - w * 0.4, w * 0.8, w * 0.8, 3, col);
+    stroke(c, [[x - w * 0.34, y - w * 0.34], [x + w * 0.34, y + w * 0.34]], w * 0.12, shade(col, 0.45)); stroke(c, [[x + w * 0.34, y - w * 0.34], [x - w * 0.34, y + w * 0.34]], w * 0.12, shade(col, 0.45));
+  }
+  // The crane's arm. angle 0 rests over the pile, 1 reaches the wagon. `up` lifts the crate it holds.
+  function boom(c, side, swing, up, col) {
+    c.save(); c.scale(1, side); c.translate(0, 100); c.rotate(-swing * Math.PI / 2 + (1 - swing) * 0.05);
+    box(c, -46, -11, 158, 28, 6, 'rgba(0,0,0,.18)'); box(c, -48, -17, 34, 34, 6, '#454b59'); box(c, -20, -10, 128, 20, 5, '#ffb81c');
+    for (var i = 0; i < 5; i++) stroke(c, [[2 + i * 20, -8], [14 + i * 20, 8]], 4, '#b97a00'); dot(c, 0, 0, 21, '#e8443a'); dot(c, 0, 0, 12, '#ff8a7d');
+    if (col) crate(c, 98, 0, 36 * (1 + up * 0.35), col); dot(c, 98, 0, 7, '#454b59'); c.restore();
+  }
+  // The two halves of a drawbridge, and the lights beside them.
+  function leaves(c, half, open, t) {
+    var a = open * 1.35, L = half - BANK * 100, w = 1 + 0.3 * Math.sin(a), l = L * Math.cos(a) + 5 * Math.sin(a);
+    [-1, 1].forEach(function (e) {
+      c.save(); c.scale(e, e); c.translate(-L, 0);
+      if (open < 0.98) box(c, 3, -40, l, 90, 3, 'rgba(10,40,70,.22)');
+      box(c, -4, -46 * w, l + 4, 92 * w, 3, '#c33f33'); box(c, -4, -36 * w, l + 4, 72 * w, 2, WOOD);
+      [-19, 19].forEach(function (y) { box(c, -4, (y - 5) * w, l + 4, 10 * w, 0, GROOVE); }); if (open > 0.02) box(c, l - 4, -46 * w, 5, 92 * w, 1, '#8a5529');
+      [-62, 62].forEach(function (y) { box(c, -34, y - 15, 32, 30, 6, '#8d4a34'); box(c, -31, y - 12, 26, 24, 4, '#e8604f'); dot(c, -18, y, 8, open > 0.02 ? (Math.sin(t * 9) > 0 ? '#ff3b30' : '#7a1f1a') : '#3ecf5c'); });
+      c.restore();
+    });
+  }
+  // A sailing boat from above, for the canal.
+  function skiff(c, y, col) {
+    c.save(); c.translate(0, y); var f = Math.min(1, (165 - Math.abs(y)) / 35); c.globalAlpha *= Math.max(0, f);
+    c.beginPath(); c.moveTo(0, -46); c.quadraticCurveTo(27, -14, 20, 34); c.lineTo(-20, 34); c.quadraticCurveTo(-27, -14, 0, -46); c.closePath(); c.fillStyle = '#fff'; c.fill(); c.lineWidth = 7; c.strokeStyle = col; c.stroke();
+    box(c, -10, 10, 20, 16, 4, '#8a5529'); c.beginPath(); c.moveTo(0, -26); c.quadraticCurveTo(30, -8, 4, 12); c.closePath(); c.fillStyle = '#ffd02e'; c.fill(); dot(c, 0, -10, 4, '#5a4438'); c.restore();
+  }
   // The turning part of a turntable. It looks the same after every quarter turn.
   function deck(c, turn) {
     c.save(); c.rotate(turn);
@@ -303,9 +357,10 @@
   };
   // Where that building goes: pushed out from the rails just far enough not to cover them.
   function standAt(p) {
+    var plat = p.k === 'grand' || p.k === 'halt'; // people need room in front of these
     var S = STANDS[p.k]; if (!S) return null;
     var q = T.geo(p).paths[0], m = T.at(q, q.len / 2), s = p.side || 1, nx = -Math.sin(m[2]) * s, ny = Math.cos(m[2]) * s, w = S.w / 100, h = S.h / 100;
-    var d = 0.5 + Math.abs(nx) * w / 2 + Math.abs(ny) * h / 2; return { x: m[0] + nx * d, y: m[1] + ny * d + h / 2, w: w, h: h };
+    var d = 0.5 + (plat ? Math.max(0, ny) * 0.65 : 0) + Math.abs(nx) * w / 2 + Math.abs(ny) * h / 2; return { x: m[0] + nx * d, y: m[1] + ny * d + h / 2, w: w, h: h };
   }
   function stand(c, p, t, near) { var a = standAt(p); if (!a) return; c.save(); c.translate(a.x, a.y); c.scale(0.01, 0.01); STANDS[p.k].draw(c, t, near); c.restore(); }
 
@@ -319,6 +374,10 @@
     dot(c, 0, -69, 18, hair); dot(c, 0, -65, 15.5, skin); c.beginPath(); c.arc(0, -70, 17, Math.PI * 1.02, Math.PI * 1.98); c.fillStyle = hair; c.fill();
     face(c, 0, -63, 6);
   }
+  // Passengers: [top, legs, skin, hair, dress?]
+  var PEOPLE = [['#ff7eb6', '#7a4b9d', '#8a5a3a', '#2a1c16', 1], ['#2f7fe0', '#454b59', '#ffd9b8', '#c9752d', 0], ['#ffd02e', '#2f7fe0', '#c98d5f', '#3b2a22', 0], ['#e8443a', '#ffb9a8', '#ffe3cc', '#f0c048', 1],
+    ['#35ad4c', '#5a4438', '#6b4226', '#1c1512', 0], ['#9b5de5', '#454b59', '#f2c39a', '#1f2229', 1], ['#f59a1c', '#2257b8', '#e8b98f', '#dfe4ec', 0], ['#2fc0cf', '#7a4b9d', '#a86a42', '#2a1c16', 1]];
+  function passenger(c, i) { person.apply(null, [c].concat(PEOPLE[i % PEOPLE.length])); }
   function face(c, x, y, w) {
     dot(c, x - w, y, 2.3, '#2a2320'); dot(c, x + w, y, 2.3, '#2a2320'); dot(c, x - w * 1.6, y + 5, 3, 'rgba(255,90,90,.35)'); dot(c, x + w * 1.6, y + 5, 3, 'rgba(255,90,90,.35)');
     c.beginPath(); c.arc(x, y + 3, 4.5, 0.25, 2.9); c.strokeStyle = '#7b3a2a'; c.lineWidth = 2; c.lineCap = 'round'; c.stroke();
@@ -418,17 +477,17 @@
     if (T.KINDS[k]) {
       var p = { k: k, x: 0, y: 0, h: k === 'curve' || k === 'bend' ? 7 : 0, side: 1 }, g = T.geo(p), x0 = 9, x1 = -9, y0 = 9, y1 = -9;
       g.paths.forEach(function (q) { q.pts.forEach(function (a) { x0 = Math.min(x0, a[0]); x1 = Math.max(x1, a[0]); y0 = Math.min(y0, a[1]); y1 = Math.max(y1, a[1]); }); });
-      var z = S / ({ station: 3.7, crossing: 4.9, tunnel: 3.6, wash: 3.6, short: 2.5, bend: 2.9, curve: 4.9, turntable: 4.3, shed: 3.4, grand: 3.3, halt: 3.3, police: 3.3, fire: 3.3 }[k] || 3.7), m = T.at(g.paths[0], g.paths[0].len / 2), up = STANDS[k];
+      var z = S / ({ station: 3.7, crossing: 4.9, tunnel: 3.6, wash: 3.6, short: 2.5, bend: 2.9, curve: 4.9, turntable: 4.3, shed: 3.4, grand: 3.3, halt: 3.3, police: 3.3, fire: 3.3, crane: 3.4, drawbridge: 4.1, hill: 6.3 }[k] || 3.7), m = T.at(g.paths[0], g.paths[0].len / 2), up = STANDS[k];
       if (up) p.side = -1;
-      c.scale(z, z); c.translate(-(x0 + x1) / 2, -(y0 + y1) / 2 - (k === 'station' ? 0.6 : 0) + (up ? 0.15 + up.h / 200 : 0));
+      c.scale(z, z); c.translate(-(x0 + x1) / 2, -(y0 + y1) / 2 - (k === 'station' || k === 'crane' ? 0.6 : 0) + (up ? 0.15 + up.h / 200 : 0));
       c.save(); c.translate(m[0], m[1]); c.scale(0.01, 0.01); under(c, p); c.restore();
-      track(c, p); joints(c, p);
+      track(c, p); if (k !== 'hill') joints(c, p);
       stand(c, p, 0.3, false);
-      c.translate(m[0], m[1]); c.scale(0.01, 0.01); if (k === 'turntable') deck(c, 0); over(c, p, 0.3, false);
+      c.translate(m[0], m[1]); c.scale(0.01, 0.01); if (k === 'turntable') deck(c, 0); if (k === 'drawbridge') { leaves(c, 150, 0.6, 0); } if (k === 'crane') boom(c, 1, 0.55, 1, '#2f7fe0'); over(c, p, 0.3, false);
     } else if (ITEMS[k]) { var it = ITEMS[k], f = S * 0.86 / Math.max(it.h, it.w || 0, 95); c.translate(0, it.h * f / 2); c.scale(f, f); it.draw(c); if (it.live) it.live(c, 0.4, 0); }
     else { var d = def(k), e = S * 0.88 / d.len; c.translate(0, S * 0.3); c.scale(e, e); side(c, k, col || d.col, 0.4); }
     c.restore();
   }
   root.Art = { shade: shade, rr: rr, box: box, dot: dot, poly: poly, stroke: stroke, ENGINES: ENGINES, WAGONS: WAGONS, PAINTS: PAINTS, def: def, side: side, top: top,
-    track: track, joints: joints, under: under, over: over, deck: deck, STANDS: STANDS, stand: stand, standAt: standAt, ITEMS: ITEMS, THEMES: THEMES, wet: wet, terrain: terrain, icon: icon };
+    track: track, joints: joints, under: under, over: over, deck: deck, crate: crate, boom: boom, leaves: leaves, skiff: skiff, raise: raise, passenger: passenger, PEOPLE: PEOPLE, STANDS: STANDS, stand: stand, standAt: standAt, ITEMS: ITEMS, THEMES: THEMES, wet: wet, terrain: terrain, icon: icon };
 })(this);

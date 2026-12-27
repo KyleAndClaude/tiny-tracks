@@ -12,13 +12,14 @@
     station: { shape: 'S', len: 3, sided: true }, wash: { shape: 'S', len: 3 }, shed: { shape: 'S', len: 3 },
     grand: { shape: 'S', len: 3, sided: true }, halt: { shape: 'S', len: 3, sided: true },
     police: { shape: 'S', len: 3, sided: true }, fire: { shape: 'S', len: 3, sided: true },
+    crane: { shape: 'S', len: 3, sided: true }, drawbridge: { shape: 'S', len: 3 }, hill: { shape: 'S', len: 6 },
     turntable: { shape: 'T' }
   };
   var W = 44, H = 30, MARGIN = 0.9;
   function mod8(h) { return ((h % 8) + 8) % 8; }
   function lenOf(p) { return p.len || KINDS[p.k].len; }
   // Diagonal grid steps are longer, so a 3-long straight is 2 diagonal steps (2.83).
-  function steps(h, len) { return h % 2 ? (len >= 2 ? 2 : 1) : len; }
+  function steps(h, len) { return h % 2 ? (len >= 6 ? 4 : len >= 2 ? 2 : 1) : len; }
 
   // ---- shape of one piece -------------------------------------------------
   function line(pts, x, y, h, n) {
@@ -139,7 +140,7 @@
     });
     mine.forEach(function (a) {
       if (pieces.some(function (o) {
-        if (o === p || Math.abs(o.x - a[0]) > 5 || Math.abs(o.y - a[1]) > 5) return false;
+        if (o === p || Math.abs(o.x - a[0]) > 7 || Math.abs(o.y - a[1]) > 7) return false;
         return geo(o).paths.some(function (q) {
           return q.pts.some(function (b) {
             return Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.42 && Math.abs(Math.sin(a[2] - b[2])) < 0.5;
@@ -152,7 +153,7 @@
   // Checked both ways round, or a long piece could hide a short one.
   function stacked(p, pieces) {
     return overlaps(p, pieces) || pieces.some(function (o) {
-      return o !== p && Math.abs(o.x - p.x) < 9 && Math.abs(o.y - p.y) < 9 && overlaps(o, [p]);
+      return o !== p && Math.abs(o.x - p.x) < 13 && Math.abs(o.y - p.y) < 13 && overlaps(o, [p]);
     });
   }
   // Never let a loose end run into the edge of the world: there must be room to curve away.
@@ -414,6 +415,17 @@
     }
     return true;
   }
+  // The pieces a train will reach within `dist` of its leading end, and how far away each one starts.
+  function ahead(net, t, dir, dist) {
+    var s = dir > 0 ? t.segs[t.segs.length - 1] : t.segs[0], d = dir > 0 ? total(net, t) - t.head : t.tail, out = [];
+    while (d < dist && (s = dir > 0 ? nextSeg(net, s) : prevSeg(net, s))) { out.push({ id: s.id, d: d }); d += segLen(net, s); }
+    return out;
+  }
+  // How high the track is, from 0 on the flat to 1 at the top of a hill, and how steep.
+  function height(p, s) {
+    if (p.k !== 'hill') return [0, 0];
+    var a = Math.PI * s / geo(p).paths[0].len; return [Math.pow(Math.sin(a), 2), Math.sin(2 * a)];
+  }
   // Where is the point s along the train's segments? [x, y, angle, segment, distance along the piece]
   function locate(net, t, s) {
     for (var i = 0; i < t.segs.length; i++) {
@@ -440,6 +452,6 @@
 
   var api = { D: D, W: W, H: H, KINDS: KINDS, mod8: mod8, geo: geo, ends: ends, centre: centre, at: at, index: index, mate: mate,
     openEnds: openEnds, looseEnds: looseEnds, inside: inside, overlaps: overlaps, stacked: stacked, fits: fits, attach: attach, options: options, gapAhead: gapAhead, snap: snap,
-    solve: solve, lay: lay, network: network, seat: seat, valid: valid, advance: advance, locate: locate, nearest: nearest };
+    solve: solve, lay: lay, network: network, seat: seat, valid: valid, advance: advance, ahead: ahead, height: height, locate: locate, nearest: nearest };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Track = api;
 })(this);

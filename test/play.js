@@ -80,22 +80,50 @@ const url = 'file://' + path.resolve(__dirname, '../assets/index.html'), shots =
       });
       await t.wait(200); await t.tap('.card'); await t.wait(300); let s = await t.state(); assert.equal(s.open, 2, 'only the spare turntable connectors are free');
       await t.tap('[data-tab="5"]'); await t.tap('.cell >> nth=0'); await t.wait(300); await t.pic('new-pieces'); await t.tap('#big'); await t.wait(2500); await t.pic('new-running');
+      assert.deepEqual(await t.p.evaluate(() => Object.keys(Art.STANDS).filter(k => { const b = Art.standAt({ k, x: 9, y: 9, h: 0, side: 1 }); return !b || !(b.y > 9); })), [], 'every building has somewhere to stand');
       const seen = await t.p.evaluate(() => { // step the clock by hand: two minutes of driving
         const seen = {}; let jump = 0, last = null;
         for (let i = 0; i < 4800; i++) {
           tiny.step(); const s = tiny.state(), t = s.trains[0], n = Track.nearest(s.world.p, t.pos[0][0], t.pos[0][1]);
-          if (t.wait > 0) seen[n.p.k] = 1; if (t.spin > 0) seen.spin = 1;
+          if (t.at) seen[s.world.p.find(q => q.id === t.at).k] = 1; if (t.spin > 0) seen.turntable = 1; if (t.spin > 0) seen.spin = 1;
           if (last !== null) { let d = Math.abs(t.pos[0][2] - last) % (2 * Math.PI); d = Math.min(d, 2 * Math.PI - d); jump = Math.max(jump, d); } last = t.pos[0][2];
         }
         return { seen, jump };
       });
-      console.log(JSON.stringify(seen));
       for (const k of ['police', 'grand', 'shed', 'fire', 'halt', 'turntable', 'spin']) assert.ok(seen.seen[k], 'stopped at ' + k); assert.ok(seen.jump < 0.35, 'the engine snapped round by ' + seen.jump);
+    }),
+    run('the crane, drawbridge, hill and passengers all work', HD8, async t => {
+      await t.tap('.card'); await t.wait(300);
+      await t.p.evaluate(() => {
+        const s = tiny.state(), w = s.world, l = Track.lay(18, 5, 0, ['hill', 'halt-', 'curve+', 'curve+', 'crane+', 'drawbridge', 'grand+', 'curve+', 'curve+']); l.forEach((p, i) => { p.id = i + 1; w.p.push(p); }); onBack();
+      });
+      await t.wait(200); await t.tap('.card'); await t.wait(300); assert.equal((await t.state()).open, 0);
+      await t.tap('[data-tab="5"]'); await t.tap('.cell >> nth=0'); await t.wait(400); await t.pic('new2'); await t.tap('#big'); await t.wait(300);
+      const r = await t.p.evaluate(() => {
+        const out = { on: 0, off: 0, loads: 0, unloads: 0, lifts: 0, waited: 0, onOpenBridge: 0, up: 9, down: 0, big: 1, lost: 0 }, W = () => tiny.state().world, T0 = () => tiny.state().trains[0];
+        const people = () => T0().riders.length + W().p.reduce((a, p) => a + (p.ppl ? p.ppl.length : 0), 0); let n = 0, cargo = '', riders = T0().riders.join(), was = 0;
+        for (let i = 0; i < 12000; i++) {
+          tiny.step(); const t = T0(), o = tiny.opened(6);
+          if (i === 400) n = people(); if (i > 400 && people() !== n) out.lost = people() - n;
+          if (t.riders.join() !== riders) { out.on++; riders = t.riders.join(); }
+          if (t.cargo !== cargo) { out[t.cargo ? 'loads' : 'unloads']++; cargo = t.cargo; }
+          if (o > 0 && !was) out.lifts++; was = o;
+          if (i % 300 === 0) tiny.lift(6);
+          if (o > 0.05 && t.segs.some(s => s.id === 6) && t.v > 0) out.onOpenBridge++;
+          if (o > 0 && t.v === 0 && t.wait <= 0) out.waited++;
+          const at = Track.locate(Track.network(W().p), t, t.head - t.cars[0].off); if (at[3].id === 1 && t.v) { if (at[3].r) at[4] = 6 - at[4]; if (at[4] > 1 && at[4] < 2) out.up = Math.min(out.up, t.v); if (at[4] > 4 && at[4] < 5) out.down = Math.max(out.down, t.v); }
+          out.big = Math.max(out.big, t.pos[0][3]);
+        }
+        return out;
+      });
+      console.log(JSON.stringify(r));
+      assert.ok(r.on > 4 && r.loads > 2 && r.unloads > 2 && r.lifts > 3 && r.waited > 20, 'everything happened'); assert.equal(r.onOpenBridge, 0, 'no train drives onto an open bridge');
+      assert.equal(r.lost, 0, 'nobody disappears'); assert.ok(r.up < 2.2 && r.down > 4 && r.big > 1.2, 'slow up, quick down');
     }),
     run('every piece and toy can be added by tapping', HD8, async t => {
       await t.tap('.card'); await t.wait(300);
-      for (const k of ['station', 'crossing', 'tunnel', 'wash']) { await t.tap(`[data-tab="${k === 'crossing' ? 0 : 1}"]`); await t.tap(`[data-k=${k}]`); }
-      await t.tap('[data-tab="0"]'); await t.tap('[data-k=switch]'); assert.equal((await t.state()).n, 5);
+      for (const k of ['station', 'crossing', 'tunnel', 'wash', 'crane', 'hill', 'drawbridge']) { await t.tap(`[data-tab="${/crossing|hill|draw/.test(k) ? 0 : 1}"]`); await t.tap(`[data-k=${k}]`); }
+      await t.tap('[data-tab="0"]'); await t.tap('[data-k=switch]'); assert.equal((await t.state()).n, 8);
       await t.tap('#bear'); await t.wait(900); for (let i = 0; i < 2; i++) { await t.tap('#bear'); await t.wait(300); }
       const before = (await t.state()).items;
       for (const [tab, l] of [[2, ['house', 'barn', 'castle', 'bakery', 'windmill', 'lighthouse', 'tent', 'wheel']], [3, ['tree', 'pine', 'apple', 'flowers', 'mushroom', 'rocks', 'boat', 'balloon']], [4, ['girl', 'boy', 'cow', 'sheep', 'pig', 'duck', 'dog', 'giraffe']]]) { await t.tap(`[data-tab="${tab}"]`); for (const k of l) await t.tap(`[data-k=${k}]`); }

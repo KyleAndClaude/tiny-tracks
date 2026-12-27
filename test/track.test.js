@@ -113,3 +113,16 @@ test('buildings beside the track stay on the map', () => {
   const p = side => ({ k: 'police', x: 20, y: 1, h: 0, side });
   assert.ok(!T.fits(p(-1), [])); assert.ok(T.fits(p(1), []));
 });
+
+test('a hill is as long as two straights, so loops with one still close', () => {
+  assert.equal(T.looseEnds(T.lay(14, 6, 0, ['hill', 'curve+', 'curve+', 'straight', 'drawbridge', 'curve+', 'curve+'])).length, 0);
+  assert.equal(T.looseEnds(T.lay(18, 6, 1, ['hill', 'curve+', 'curve+', 'straight', 'crane+', 'curve+', 'curve+'])).length, 0);
+  const h = T.lay(14, 6, 0, ['hill'])[0]; assert.equal(T.height(h, 3)[0], 1); assert.ok(T.height(h, 1)[1] > 0 && T.height(h, 5)[1] < 0);
+  assert.ok(T.stacked(T.lay(19, 6, 0, ['short'])[0], [h]));
+});
+
+test('a train knows what is coming, in both directions', () => {
+  const t = ids(T.lay(8, 8, 0, ['straight', 'straight', 'straight', 'drawbridge'])), net = T.network(t), tr = T.seat(net, {}, t[1].id, 0, false, 2, 1.5);
+  assert.deepEqual(T.ahead(net, tr, 1, 5).map(a => [a.id, a.d]), [[t[2].id, 1], [t[3].id, 4]]);
+  assert.deepEqual(T.ahead(net, tr, -1, 5).map(a => [a.id, a.d]), [[t[0].id, 0.5]]);
+});
