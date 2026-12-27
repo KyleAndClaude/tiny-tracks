@@ -580,7 +580,7 @@
       if (!all[i + 1] || all[i + 1].rank !== b.rank) trains.forEach(function (t) { drawTrain(t, b.rank); });
     });
     drawWalkers();
-    world.i.slice().sort(function (a, b) { return (A.ITEMS[a.k].fly ? 99 : 0) + a.y - (A.ITEMS[b.k].fly ? 99 : 0) - b.y; }).forEach(function (it) {
+    backToFront(world.i).forEach(function (it) {
       if (it.vx !== undefined) { it.vx += (it.x - it.vx) * Math.min(1, dt * 9); it.vy += (it.y - it.vy) * Math.min(1, dt * 9); if (Math.abs(it.vx - it.x) + Math.abs(it.vy - it.y) < 0.02) { delete it.vx; delete it.vy; } }
       if (it.act > 0) { it.act = Math.max(0, it.act - dt * 1.3); if (!it.act) delete it.act; }
       var x = it.vx === undefined ? it.x : it.vx, y = it.vy === undefined ? it.y : it.vy; if (seen(x, y)) item(it, x, y);
@@ -945,6 +945,7 @@
   var clearTimer = 0; // clearing takes a long press, so it cannot happen by accident
   press('clear', function () { $('clear').classList.add('held'); clearTimer = setTimeout(function () { $('clear').classList.remove('held'); clearTimer = 0; if (!world.p.length && !world.i.length) return; remember(); world.p.concat(world.i).forEach(function (o) { puffs(o.x, o.y); }); world.p = []; world.i = []; trains = []; Sound.play('poof'); changed(); }, 1250); });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (n) { $('clear').addEventListener(n, function () { clearTimeout(clearTimer); $('clear').classList.remove('held'); }); });
+  function backToFront(list) { return list.slice().sort(function (a, b) { return (A.ITEMS[a.k].fly ? 99 : 0) + a.y - (A.ITEMS[b.k].fly ? 99 : 0) - b.y; }); } // so that nearer toys cover the ones behind
   function cards() {
     $('cards').innerHTML = '';
     WORLDS.forEach(function (th, n) {
@@ -954,10 +955,10 @@
       var big = document.createElement('canvas'); big.width = T.W * k; big.height = T.H * k; var q = big.getContext('2d'); q.scale(k, k); A.terrain(q, th); bake(big, th, w.p, k);
       w.p.forEach(function (p) { if (p.k === 'switch') { A.points(q, p, 0); A.slider(q, p, p.sw ? 1 : 0, 0); } A.stand(q, p, 0, false, th); local(q, p, function () { if (p.k === 'turntable') A.deck(q, 0); if (p.k === 'drawbridge') A.leaves(q, T.geo(p).paths[0].len * 50, 0, 0); if (p.k === 'crane') A.boom(q, p.side || 1, 0, 0, ''); A.over(q, p, 0, false, th); }); });
       T.crossings(T.network(w.p), lifted).forEach(function (b) { A.overpass(q, b); });
-      w.i.forEach(function (it) { q.save(); q.translate(it.x, it.y); q.scale(0.01 * BIG, 0.01 * BIG); A.ITEMS[it.k].draw(q, th); if (A.ITEMS[it.k].live) A.ITEMS[it.k].live(q, 0.4, 0); q.restore(); });
+      if (w.p.length) backToFront(w.i).forEach(function (it) { q.save(); q.translate(it.x, it.y); q.scale(0.01 * BIG, 0.01 * BIG); A.ITEMS[it.k].draw(q, th); if (A.ITEMS[it.k].live) A.ITEMS[it.k].live(q, 0.4, 0); q.restore(); });
       g.drawImage(big, -ox * k, -oy * k); b.appendChild(cv);
-      if (!w.p.length) [ // toy, height, across, down
-        [['tree', 0.62, 0.27, 0.8], ['cow', 0.36, 0.5, 0.94], ['barn', 0.74, 0.75, 0.84]], [['pine', 0.6, 0.18, 0.72], ['igloo', 0.46, 0.63, 0.68], ['polar', 0.44, 0.38, 0.94]], [['palm', 0.66, 0.2, 0.76], ['pyramid', 0.58, 0.64, 0.7], ['camel', 0.5, 0.42, 0.95]]][n].forEach(function (f) { // nothing built yet: show what lives here
+      if (!w.p.length) [ // toy, height, across, down; furthest away first
+        [['tree', 0.62, 0.27, 0.8], ['barn', 0.74, 0.73, 0.84], ['cow', 0.36, 0.42, 0.95]], [['pine', 0.6, 0.18, 0.72], ['igloo', 0.46, 0.63, 0.68], ['polar', 0.44, 0.38, 0.94]], [['palm', 0.66, 0.2, 0.76], ['pyramid', 0.58, 0.64, 0.7], ['camel', 0.5, 0.42, 0.95]]][n].forEach(function (f) { // nothing built yet: show what lives here
         var D = A.ITEMS[f[0]], z = cv.height * f[1] / D.h; g.save(); g.translate(cv.width * f[2], cv.height * f[3]); g.scale(z, z); D.draw(g, th); g.restore();
       });
       b.addEventListener('pointerdown', function (e) { e.preventDefault(); Sound.start(); Sound.play('tap'); setTimeout(function () { if (screen === 'home') openWorld(n); }, 130); }); $('cards').appendChild(b);

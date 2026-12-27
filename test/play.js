@@ -183,6 +183,12 @@ const url = 'file://' + path.resolve(__dirname, '../assets/index.html'), shots =
       await t.tap('#soundSet'); assert.equal(await on(), 'false'); assert.equal(await saved(), false); assert.deepEqual(await t.p.evaluate(() => told), [false]); assert.equal(await t.p.getAttribute('#zoomSet', 'aria-checked'), 'true', 'zoom is left alone');
       await t.p.reload(); await t.wait(400); await t.tap('#cog'); assert.equal(await on(), 'false', 'remembered'); await t.tap('#soundSet'); assert.equal(await on(), 'true'); assert.equal(await saved(), true); await t.tap('#setDone');
     })),
+    run('the pictures on the title screen show nearer toys in front', HD8, async t => {
+      const order = () => t.p.evaluate(() => { const seen = []; ['cow', 'barn'].forEach(k => { const I = Art.ITEMS[k], d = I.draw; I.draw = function () { seen.push(k); return d.apply(this, arguments); }; I.undo = () => { I.draw = d; }; }); goHomeAgain(); ['cow', 'barn'].forEach(k => Art.ITEMS[k].undo()); return seen.join(); });
+      await t.p.evaluate(() => { window.goHomeAgain = () => window.dispatchEvent(new Event('resize')); }); assert.equal(await order(), 'barn,cow', 'nothing built yet');
+      await t.tap('.card'); await t.wait(300); await t.tap('#bear'); await t.wait(900); await t.p.evaluate(() => { const s = tiny.state(), i = s.world.i; i.length = 0; i.push({ k: 'cow', x: s.cam.x, y: s.cam.y + 1 }, { k: 'barn', x: s.cam.x, y: s.cam.y }); onBack(); });
+      await t.wait(300); assert.equal(await order(), 'barn,cow', 'a railway that has been built');
+    }),
     run('pinching zooms the map, and Settings turns it off', HD8, async t => {
       const view = () => t.p.evaluate(() => { const s = tiny.state(); return { z: s.zoom, x: s.cam.x, y: s.cam.y, n: s.world.p.length }; }), at = (x, y) => t.p.evaluate(([x, y]) => { const s = tiny.state(); return [(x - s.sx(0)) / (s.sx(1) - s.sx(0)), (y - s.sy(0)) / (s.sy(1) - s.sy(0))]; }, [x, y]);
       const pinch = async (from, to) => { await t.down(2, 340 - from, 300); await t.down(3, 340 + from, 300); for (let i = 1; i <= 10; i++) { const d = from + (to - from) * i / 10; await t.move(2, 340 - d, 300, 1); await t.move(3, 340 + d, 300, 1); } };
