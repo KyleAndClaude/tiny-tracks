@@ -29,7 +29,7 @@ button:focus-visible { outline: .25rem solid #fff; }
 
 #tray { position: absolute; right: 0; top: 0; bottom: 0; width: 13.2rem; background: #e88f12; border-left: .5rem solid #ffc14d; padding: .6rem; transition: transform .35s; display: flex; flex-direction: column; box-shadow: -.3rem 0 .8rem rgba(0,0,0,.18); }
 #tabs { position: absolute; right: 100%; top: 5.900rem; margin-right: .1rem; }
-.tab { display: flex; align-items: center; width: 4.700rem; height: 5.400rem; margin-bottom: .55rem; border-radius: 2.700rem 0 0 2.700rem; padding-left: .55rem; opacity: .95; transform: translateX(1rem); transition: transform .15s; box-shadow: -.15rem .25rem 0 rgba(0,0,0,.15); }
+.tab { display: flex; align-items: center; width: 4.700rem; height: 4.700rem; margin-bottom: .42rem; border-radius: 2.700rem 0 0 2.700rem; padding-left: .55rem; opacity: .95; transform: translateX(1rem); transition: transform .15s; box-shadow: -.15rem .25rem 0 rgba(0,0,0,.15); }
 .tab.on { transform: none; }
 .tab canvas { width: 3.500rem; height: 3.500rem; background: rgba(255,255,255,.92); border-radius: 50%; }
 #big { height: 5rem; flex: none; border-radius: 1.6rem; background: #35ad4c; border: .28rem solid #fff; box-shadow: 0 .3rem 0 rgba(0,0,0,.2), inset 0 -.4rem 0 rgba(0,0,0,.12); margin-bottom: .75rem; display: flex; align-items: center; justify-content: center; }

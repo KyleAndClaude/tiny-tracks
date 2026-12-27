@@ -65,20 +65,41 @@ const url = 'file://' + path.resolve(__dirname, '../assets/index.html'), shots =
     }),
     run('the workshop changes the train, and it is all remembered', HD8, async t => {
       await t.tap('.card >> nth=2'); await t.wait(300); await t.tap('#bear'); await t.wait(500);
-      await t.tap('[data-tab="4"]'); await t.tap('[data-k=shop]'); await t.wait(800); assert.equal((await t.state()).screen, 'shed');
+      await t.tap('[data-tab="5"]'); await t.tap('[data-k=shop]'); await t.wait(800); assert.equal((await t.state()).screen, 'shed');
       await t.tap('[data-tab="1"]'); await t.tap('[data-k=zoo]'); await t.tap('[data-tab="0"]'); await t.tap('[data-k=diesel]'); await t.tap('[data-tab="2"]'); await t.tap('.cell >> nth=6'); await t.wait(900); await t.pic('workshop');
       await t.tap('#big'); await t.wait(700); const s = await t.state(); assert.equal(s.screen, 'world'); assert.equal(s.trains.length, 1); assert.equal(s.trains[0].cars, 5);
       await t.pic('beach'); await t.tap('#goHome'); await t.wait(300); await t.p.reload(); await t.wait(400); await t.pic('home-saved'); await t.tap('.card >> nth=2'); await t.wait(300);
       const r = await t.state(); assert.equal(r.n, s.n); assert.equal(r.trains[0].cars, 5); assert.deepEqual(r.kinds, s.kinds);
     }),
+    run('trains call at the new stops and are turned on the turntable', HD8, async t => {
+      await t.tap('.card'); await t.wait(300);
+      // Drive a real loop: straight across the turntable, past every new stop and through the shed.
+      await t.p.evaluate(() => {
+        const s = tiny.state(), w = s.world, l = Track.lay(16, 4, 0, ['police-', 'grand-', 'shed', 'fire-', 'curve+', 'turntable', 'curve+', 'halt+', 'straight', 'straight', 'straight', 'curve+', 'straight', 'short', 'curve+']);
+        l.forEach((p, i) => { p.id = i + 1; w.p.push(p); }); onBack();
+      });
+      await t.wait(200); await t.tap('.card'); await t.wait(300); let s = await t.state(); assert.equal(s.open, 2, 'only the spare turntable connectors are free');
+      await t.tap('[data-tab="5"]'); await t.tap('.cell >> nth=0'); await t.wait(300); await t.pic('new-pieces'); await t.tap('#big'); await t.wait(2500); await t.pic('new-running');
+      const seen = await t.p.evaluate(() => { // step the clock by hand: two minutes of driving
+        const seen = {}; let jump = 0, last = null;
+        for (let i = 0; i < 4800; i++) {
+          tiny.step(); const s = tiny.state(), t = s.trains[0], n = Track.nearest(s.world.p, t.pos[0][0], t.pos[0][1]);
+          if (t.wait > 0) seen[n.p.k] = 1; if (t.spin > 0) seen.spin = 1;
+          if (last !== null) { let d = Math.abs(t.pos[0][2] - last) % (2 * Math.PI); d = Math.min(d, 2 * Math.PI - d); jump = Math.max(jump, d); } last = t.pos[0][2];
+        }
+        return { seen, jump };
+      });
+      console.log(JSON.stringify(seen));
+      for (const k of ['police', 'grand', 'shed', 'fire', 'halt', 'turntable', 'spin']) assert.ok(seen.seen[k], 'stopped at ' + k); assert.ok(seen.jump < 0.35, 'the engine snapped round by ' + seen.jump);
+    }),
     run('every piece and toy can be added by tapping', HD8, async t => {
       await t.tap('.card'); await t.wait(300);
-      for (const k of ['station', 'crossing', 'tunnel', 'wash']) { await t.tap(`[data-tab="${/station|wash/.test(k) ? 1 : 0}"]`); await t.tap(`[data-k=${k}]`); }
+      for (const k of ['station', 'crossing', 'tunnel', 'wash']) { await t.tap(`[data-tab="${k === 'crossing' ? 0 : 1}"]`); await t.tap(`[data-k=${k}]`); }
       await t.tap('[data-tab="0"]'); await t.tap('[data-k=switch]'); assert.equal((await t.state()).n, 5);
       await t.tap('#bear'); await t.wait(900); for (let i = 0; i < 2; i++) { await t.tap('#bear'); await t.wait(300); }
       const before = (await t.state()).items;
-      for (const [tab, l] of [[1, ['house', 'barn', 'windmill', 'lighthouse', 'tent', 'wheel']], [2, ['tree', 'pine', 'apple', 'flowers', 'mushroom', 'rocks', 'boat', 'balloon']], [3, ['girl', 'boy', 'cow', 'sheep', 'pig', 'duck', 'dog', 'giraffe']]]) { await t.tap(`[data-tab="${tab}"]`); for (const k of l) await t.tap(`[data-k=${k}]`); }
-      assert.equal((await t.state()).items, before + 22); await t.tap('[data-tab="4"]'); await t.tap('.cell >> nth=1'); await t.tap('.cell >> nth=2'); await t.wait(900); await t.pic('busy');
+      for (const [tab, l] of [[2, ['house', 'barn', 'castle', 'bakery', 'windmill', 'lighthouse', 'tent', 'wheel']], [3, ['tree', 'pine', 'apple', 'flowers', 'mushroom', 'rocks', 'boat', 'balloon']], [4, ['girl', 'boy', 'cow', 'sheep', 'pig', 'duck', 'dog', 'giraffe']]]) { await t.tap(`[data-tab="${tab}"]`); for (const k of l) await t.tap(`[data-k=${k}]`); }
+      assert.equal((await t.state()).items, before + 24); await t.tap('[data-tab="5"]'); await t.tap('.cell >> nth=1'); await t.tap('.cell >> nth=2'); await t.wait(900); await t.pic('busy');
       await t.tap('#big'); await t.wait(5000); await t.pic('busy-running');
     }),
     ...[[1, HD8], [2, { width: 1280, height: 800 }], [3, { width: 1024, height: 600 }]].map(([seed, size]) => run(`random mashing, seed ${seed}, ${size.width}x${size.height}`, size, async t => {

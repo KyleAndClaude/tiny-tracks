@@ -21,7 +21,7 @@ test('a held piece snaps to an open end, and the finger picks which way a curve 
   for (const k of Object.keys(T.KINDS)) {
     const p = T.snap(k, 19.6, 15, t);
     assert.ok(p, k);
-    assert.equal(T.openEnds(t.concat(p)).length, k === 'switch' ? 3 : 2, k);
+    assert.equal(T.openEnds(t.concat(p)).length, { switch: 3, turntable: 4 }[k] || 2, k);
   }
 });
 
@@ -89,4 +89,27 @@ test('a train on a very short track is cut to fit, and a lifted piece unseats it
   const tr = T.seat(net, {}, p[0].id, 0, false, 1, 20);
   assert.equal(tr.head - tr.tail, 6);
   assert.ok(!T.valid(T.network([p[0]]), tr));
+});
+
+test('a turntable sends a train out a different way each time, without jumps', () => {
+  for (const h of [0, 1]) {
+    // Three tracks meet at the turntable. The fourth side is left empty.
+    const tt = { k: 'turntable', x: 20, y: 14, h, side: 1 }, e = T.ends(tt), t = ids([tt].concat(...[0, 1, 2].map(i => T.lay(e[i].x, e[i].y, e[i].h, ['straight', 'straight', 'straight']))));
+    const net = T.network(t), tr = T.seat(net, {}, t[1].id, 0, true, 0.1, 5), seen = new Set();
+    assert.equal(T.openEnds(t).length, 4); assert.equal(T.looseEnds(t).length, 3);
+    let dir = 1, prev = null;
+    for (let i = 0; i < 12000; i++) {
+      if (!T.advance(net, tr, 0.05 * dir)) dir = -dir;
+      assert.ok(T.valid(net, tr)); assert.ok(Math.abs(tr.head - tr.tail - 5) < 1e-6);
+      for (const s of tr.segs) seen.add(s.id);
+      const now = T.locate(net, tr, tr.head - 2); if (prev) assert.ok(Math.hypot(now[0] - prev[0], now[1] - prev[1]) < 0.08); prev = now;
+      if (i % 500 === 0) { const s = T.locate(net, tr, tr.head), c = T.seat(net, {}, s[3].id, s[3].b, s[3].r, s[4], 5); assert.ok(T.valid(net, c)); }
+    }
+    assert.equal(seen.size, t.length, 'it visited every piece');
+  }
+});
+
+test('buildings beside the track stay on the map', () => {
+  const p = side => ({ k: 'police', x: 20, y: 1, h: 0, side });
+  assert.ok(!T.fits(p(-1), [])); assert.ok(T.fits(p(1), []));
 });

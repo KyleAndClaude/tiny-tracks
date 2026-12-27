@@ -69,8 +69,14 @@
     pieces.forEach(function (p) { A.track(g, p, function (x, y) { return A.wet(th, x, y, 0.1); }); });
     pieces.forEach(function (p) { A.joints(g, p); });
   }
+  // What happens when a train calls at each kind of stop: how long, which sound, and what floats up.
+  var STOPS = {
+    station: [2.6, 'bell', 'heart', '#ff5d8f'], grand: [3, 'chime', 'heart', '#ff5d8f'], halt: [2.4, 'bell', 'heart', '#ffb02e'],
+    police: [3, 'siren', 'star', '#2f7fe0'], fire: [3, 'clang', 'star', '#ff8a1c'], shed: [2.6, 'hammer', 'star', '#ffd02e']
+  };
+  var BUILT = { station: 1, grand: 1, halt: 1, police: 1, fire: 1, tunnel: 1, crossing: 1, wash: 1, shed: 1, turntable: 1 }, spins = {};
   function local(g, p, fn) {
-    if (!{ station: 1, tunnel: 1, crossing: 1, wash: 1 }[p.k]) return;
+    if (!BUILT[p.k]) return;
     var q = T.geo(p).paths[0], m = T.at(q, q.len / 2);
     g.save(); g.translate(m[0], m[1]); g.rotate(m[2]); g.scale(0.01, 0.01); fn(); g.restore();
   }
@@ -122,15 +128,15 @@
     });
     trains.forEach(pose);
     if (trains.indexOf(chosenTrain) < 0) chosenTrain = trains[0] || null;
-    var open = T.openEnds(world.p).length; $('bear').classList.toggle('ready', !world.p.length || open > 1);
+    var open = T.looseEnds(world.p).length; $('bear').classList.toggle('ready', !world.p.length || open > 1);
     $('big').classList.toggle('wow', screen === 'world' && world.p.length > 3 && !open);
     save();
   }
   function popping(p) { return pops.some(function (q) { return q.p === p; }); }
   function addPieces(list) {
-    var before = T.openEnds(world.p).length;
+    var before = T.looseEnds(world.p).length;
     list.forEach(function (p, i) { p.id = nextId++; world.p.push(p); lastId = p.id; pops.push({ p: p, t: -i * 0.09 }); });
-    list.forEach(function (p) { if (T.KINDS[p.k].shape !== 'S') lastSide = p.side; });
+    list.forEach(function (p) { if (/[CW]/.test(T.KINDS[p.k].shape)) lastSide = p.side; });
     var last = list[list.length - 1], open = T.openEnds(world.p);
     if (list.length === 1) open.some(function (e) {               // close a tiny leftover gap
       if (e.p !== last) return false;
@@ -141,7 +147,7 @@
     });
     world.i.forEach(function (it) { if (onTrack(it.x, it.y, A.ITEMS[it.k].r)) settle(it); });
     changed();
-    if (before && !T.openEnds(world.p).length && world.p.length > 3) {
+    if (before && !T.looseEnds(world.p).length && world.p.length > 3) {
       setTimeout(function () { Sound.play('cheer'); }, 250);
       world.p.forEach(function (p) { var q = T.centre(p); stars(q[0], q[1], 4); }); hop();
       if (!trains.length) sendTrain(0);
@@ -150,9 +156,15 @@
   function onTrack(x, y, r) {
     return world.p.some(function (p) {
       if (Math.abs(p.x - x) > 7 || Math.abs(p.y - y) > 7) return false;
-      if (p.k === 'station') { var q = T.centre(p); if (Math.hypot(q[0] - x, q[1] - y) < r + 0.5) return true; }
+      if (beside(p, x, y, r)) return true;
       return T.geo(p).paths.some(function (q) { return q.pts.some(function (a) { return Math.hypot(a[0] - x, a[1] - y) < r + 0.42; }); });
     });
+  }
+  // Is this spot on the platform, building or turntable that comes with a piece?
+  function beside(p, x, y, r) {
+    var K = T.KINDS[p.k], q = T.centre(p), b = A.standAt(p);
+    return (K.sided && Math.hypot(q[0] - x, q[1] - y) < r + 0.5) || (K.shape === 'T' && Math.hypot(q[0] - x, q[1] - y) < r + 1.7) || (p.k === 'shed' && Math.hypot(q[0] - x, q[1] - y) < r + 1.1) ||
+      (!!b && Math.abs(b.x - x) < b.w / 2 + r * 0.6 && y > b.y - b.h && y < b.y + r);
   }
   // Slide something to the nearest sensible spot: off the rails, and boats on water.
   // `roomy` also keeps clear of other toys, and off any track behind something tall.
@@ -206,8 +218,8 @@
   // The bear finishes the railway.
   function hop() { var b = $('bear'); b.classList.remove('hop'); void b.offsetWidth; b.classList.add('hop'); }
   function starter() {
-    var L = [['straight', 'curve+', 'curve+', 'station-', 'curve+', 'curve+'], ['straight', 'tunnel', 'curve+', 'curve+', 'straight', 'straight', 'curve+', 'curve+'],
-      ['straight', 'curve+', 'straight', 'curve+', 'station-', 'curve+', 'straight', 'curve+'], ['bend+', 'bend-', 'curve+', 'curve+', 'straight', 'bend-', 'bend+', 'curve+', 'curve+', 'short', 'short', 'short']];
+    var L = [['straight', 'curve+', 'curve+', 'grand-', 'curve+', 'curve+'], ['straight', 'tunnel', 'curve+', 'curve+', 'straight', 'straight', 'curve+', 'curve+'],
+      ['straight', 'curve+', 'straight', 'curve+', 'police-', 'curve+', 'straight', 'curve+'], ['bend+', 'bend-', 'curve+', 'curve+', 'straight', 'bend-', 'bend+', 'curve+', 'curve+', 'short', 'short', 'short']];
     for (var i = 0, s = Math.floor(Math.random() * L.length); i < 40; i++) {
       var l = T.lay(Math.round(cam.x - 2 + (Math.random() - 0.5) * i / 2), Math.round(cam.y - 3 + (Math.random() - 0.5) * i / 2), 0, L[(s + i) % L.length]);
       if (l.every(T.inside) && !T.openEnds(l).length) return l;
@@ -216,9 +228,9 @@
   }
   function bridgeGap() {
     var open = T.openEnds(world.p), best = null, tries = 0;
-    open.sort(function (a, b) { return (b.p.id === lastId) - (a.p.id === lastId) || Math.hypot(a.x - cam.x, a.y - cam.y) - Math.hypot(b.x - cam.x, b.y - cam.y); });
+    open.sort(function (a, b) { return !!a.spare - !!b.spare || (b.p.id === lastId) - (a.p.id === lastId) || Math.hypot(a.x - cam.x, a.y - cam.y) - Math.hypot(b.x - cam.x, b.y - cam.y); });
     open.slice(0, 3).forEach(function (a) {
-      open.slice().sort(function (p, q) { return Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y); }).forEach(function (b) {
+      open.slice().sort(function (p, q) { return !!p.spare - !!q.spare || Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y); }).forEach(function (b) {
         if (b === a || tries++ > 5) return;
         var l = T.solve(a, b, world.p); if (l && (!best || l.length < best.length)) best = l;
       });
@@ -256,6 +268,16 @@
       var a = T.locate(n, t, t.head - q.off + q.len * 0.3), b = T.locate(n, t, t.head - q.off - q.len * 0.3);
       return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.hypot(a[0] - b[0], a[1] - b[1]) > 0.05 ? Math.atan2(a[1] - b[1], a[0] - b[0]) : a[2]];
     });
+    // On a turntable the engine does not bend round the corner: it stops in the middle and is turned.
+    var m = middle(t); if (!m || Math.abs(m.gap) > 0.57) return;
+    var past = m.gap <= 0, a = past ? m.out : m.in; t.pos[0] = [m.at[0], m.at[1], a];
+    if (t.spin > 0) { var k = t.spin / 1.3; k = k * k * (3 - 2 * k); t.pos[0][2] = a - k * t.turned; }
+  }
+  // If the engine is on a turntable: how far to the middle, and its direction before and after it.
+  function middle(t) {
+    var n = network(), s = t.head - t.cars[0].off, l = T.locate(n, t, s), p = n.get(l[3].id); if (p.k !== 'turntable') return null;
+    var half = T.geo(p).paths[l[3].b].len / 2, gap = (half - l[4]) * (l[3].r ? -1 : 1);
+    return { p: p, gap: gap, at: l, 'in': T.locate(n, t, s + gap - 0.4)[2], out: T.locate(n, t, s + gap + 0.4)[2] };
   }
   function sendTrain(slot, x, y) {
     if (!world.p.length) { addPieces(starter()); }
@@ -278,7 +300,7 @@
 
   function runTrain(t, dt) {
     var goal = t.off || t.wait > 0 ? 0 : SPEEDS[S.speed], n = network();
-    t.wait -= dt; t.cool -= dt;
+    t.wait -= dt; t.cool -= dt; if (t.spin > 0) t.spin -= dt;
     var front = t.dir > 0 ? t.pos[0] : t.pos[t.pos.length - 1], a = front[2] + (t.dir > 0 ? 0 : Math.PI), car = t.dir > 0 ? t.cars[0] : t.cars[t.cars.length - 1];
     var fx = front[0] + Math.cos(a) * (car.len / 2 + 0.7), fy = front[1] + Math.sin(a) * (car.len / 2 + 0.7);
     if (goal && t.cool <= 0) trains.forEach(function (o) {
@@ -291,13 +313,20 @@
     });
     t.v += Math.max(-9 * dt, Math.min(4 * dt, goal - t.v)); if (t.v < 0.02 && !goal) t.v = 0;
     if (t.v && !T.advance(n, t, t.v * dt * t.dir)) turn(t);
+    var m = middle(t);
+    if (!m) t.spun = 0;
+    else if (t.spun !== m.p.id && Math.abs(m.gap) < 0.05 + t.v * dt) {
+      t.spun = m.p.id; T.advance(n, t, m.gap + 0.001 * t.dir); t.v = 0; t.wait = 1.45; t.spin = 1.3; Sound.play('ratchet');
+      var d = Math.atan2(Math.sin(m.out - m.in), Math.cos(m.out - m.in)) * t.dir; t.turned = Math.abs(d) < 0.1 ? Math.PI * 2 : d; // straight on gets a whole turn, for fun
+      spins[m.p.id] = { t: 1.3, by: t.turned };
+    }
     pose(t);
-    var e = t.pos[0], mid = T.locate(n, t, t.head - t.cars[0].off), p = n.get(mid[3].id);
-    if (p.k === 'station') {
+    var e = t.pos[0], mid = T.locate(n, t, t.head - t.cars[0].off), p = n.get(mid[3].id), stop = STOPS[p.k];
+    if (stop) {
       var half = T.geo(p).paths[0].len / 2;
       if (t.at !== p.id && Math.abs(mid[4] - half) < 0.12 + t.v * dt * 2) {
-        t.at = p.id; t.wait = 2.6; t.v = Math.min(t.v, 0.9); Sound.play('bell'); var q = T.centre(p);
-        for (var i = 0; i < 6; i++) bit('heart', q[0] + (Math.random() - 0.5) * 2, q[1], (Math.random() - 0.5) * 0.5, -1.1 - Math.random(), 1.5, 0.22, '#ff5d8f');
+        t.at = p.id; t.wait = stop[0]; t.v = Math.min(t.v, 0.9); Sound.play(stop[1]); var q = T.centre(p);
+        for (var i = 0; i < 6; i++) bit(stop[2], q[0] + (Math.random() - 0.5) * 2, q[1], (Math.random() - 0.5) * 0.5, (stop[2] === 'star' ? -3 : -1.1) - Math.random(), 1.5, 0.22, stop[3]);
       }
     } else t.at = 0;
     if (p.k === 'tunnel' && t.tun !== p.id) toot(t);
@@ -306,7 +335,7 @@
     t.beat -= t.v * dt;
     if (t.v > 0.2 && t.beat <= 0) {
       t.beat = 0.62; var smoky = A.ENGINES[t.cars[0].t].smoke; if (t === chosenTrain) Sound.play(smoky ? 'chuff' : 'hum');
-      if (smoky && p.k !== 'tunnel') { var f = t.cars[0].len / 2 - 0.31; bit('puff', e[0] + Math.cos(e[2]) * f, e[1] + Math.sin(e[2]) * f, (Math.random() - 0.5) * 0.4, -0.7, 1.3, 0.26, '#fff'); }
+      if (smoky && p.k !== 'tunnel' && p.k !== 'shed') { var f = t.cars[0].len / 2 - 0.31; bit('puff', e[0] + Math.cos(e[2]) * f, e[1] + Math.sin(e[2]) * f, (Math.random() - 0.5) * 0.4, -0.7, 1.3, 0.26, '#fff'); }
     }
   }
   function turn(t) { if (t.cool > 0) return; t.dir = -t.dir; t.wait = 0.6; t.cool = 1.6; t.v = 0; if (t === chosenTrain) toot(t); }
@@ -335,15 +364,21 @@
       var q = T.geo(p).paths[p.sw || 0];
       for (var i = 0; i < 3; i++) { var a = T.at(q, 0.8 + i * 0.5); c.save(); c.translate(a[0], a[1]); c.rotate(a[2]); c.strokeStyle = '#22a04a'; c.lineWidth = 0.13; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(-0.1, -0.17); c.lineTo(0.08, 0); c.lineTo(-0.1, 0.17); c.stroke(); c.restore(); }
     });
+    world.p.forEach(function (p) {
+      if (p.k !== 'turntable' || popping(p)) return;
+      var s = spins[p.id], k = 0; if (s) { s.t -= dt; if (s.t <= 0) delete spins[p.id]; else { k = s.t / 1.3; k = k * k * (3 - 2 * k) * s.by; } }
+      local(c, p, function () { A.deck(c, -k); });
+    });
     var open = T.openEnds(world.p, network().idx);
     open.forEach(function (e) {
+      if (playing && e.spare) return;
       c.save(); c.translate(e.x, e.y); c.rotate(e.h * Math.PI / 4);
       if (playing) { A.box(c, 0.02, -0.45, 0.2, 0.9, 0.06, '#e8443a'); A.box(c, 0.02, -0.12, 0.2, 0.24, 0.02, '#fff'); }
       else { var k = 0.5 + 0.5 * Math.sin(time * 4); A.dot(c, 0.3, 0, 0.42 + k * 0.16, 'rgba(255,255,255,' + (0.3 + 0.2 * k) + ')'); A.dot(c, 0.3, 0, 0.25 + k * 0.05, '#ffd02e'); }
       c.restore();
     });
     trains.forEach(drawTrain);
-    world.p.forEach(function (p) { if (seen(p.x, p.y) || seen(p.x + 3, p.y) || seen(p.x - 3, p.y)) if (!popping(p)) local(c, p, function () { A.over(c, p, time, trains.length && playing && near(p, p.k === 'crossing' ? 3.2 : 1.7)); }); });
+    world.p.forEach(function (p) { if (seen(p.x, p.y) || seen(p.x + 3, p.y) || seen(p.x - 3, p.y)) if (!popping(p)) above(p, trains.length && playing && near(p, p.k === 'crossing' ? 3.2 : p.k === 'shed' ? 2.2 : 1.7)); });
     world.i.slice().sort(function (a, b) { return (A.ITEMS[a.k].fly ? 99 : 0) + a.y - (A.ITEMS[b.k].fly ? 99 : 0) - b.y; }).forEach(function (it) {
       if (it.vx !== undefined) { it.vx += (it.x - it.vx) * Math.min(1, dt * 9); it.vy += (it.y - it.vy) * Math.min(1, dt * 9); if (Math.abs(it.vx - it.x) + Math.abs(it.vy - it.y) < 0.02) { delete it.vx; delete it.vy; } }
       if (it.act > 0) { it.act = Math.max(0, it.act - dt * 1.3); if (!it.act) delete it.act; }
@@ -360,7 +395,8 @@
     });
     fingers.forEach(function (f) { if (f.lifted) drawHeld(f); });
   }
-  function piece(p) { local(c, p, function () { A.under(c, p); }); A.track(c, p, function (x, y) { return A.wet(theme, x, y, 0.1); }); A.joints(c, p); local(c, p, function () { A.over(c, p, time, false); }); }
+  function above(p, by) { A.stand(c, p, time, by); local(c, p, function () { A.over(c, p, time, by); }); }
+  function piece(p) { local(c, p, function () { A.under(c, p); }); A.track(c, p, function (x, y) { return A.wet(theme, x, y, 0.1); }); A.joints(c, p); if (p.k === 'turntable') local(c, p, function () { A.deck(c, 0); }); above(p, false); }
   function item(it, x, y) {
     var D = A.ITEMS[it.k], a = it.act || 0, up = Math.abs(Math.sin(a * Math.PI * 3)) * a * (D.pal ? 0.55 : 0.12), sq = 1 + Math.sin(a * 20) * a * 0.1;
     if (D.fly) up += 0.5 + Math.sin(time * 1.3 + it.x) * 0.15; if (D.water) up += Math.sin(time * 2 + it.x) * 0.04;
@@ -455,8 +491,9 @@
   // ---- the tray ----------------------------------------------------------------------------------------
   var TRAYS = {
     world: [
-      { pic: 'curve', col: '#e8443a', all: ['straight', 'curve', 'bend', 'short', 'switch', 'bridge', 'tunnel', 'crossing'] },
-      { pic: 'house', col: '#f59a1c', all: ['station', 'wash', 'house', 'barn', 'windmill', 'lighthouse', 'tent', 'wheel'] },
+      { pic: 'curve', col: '#e8443a', all: ['straight', 'curve', 'bend', 'short', 'switch', 'turntable', 'bridge', 'crossing'] },
+      { pic: 'police', col: '#f7c524', all: ['station', 'grand', 'halt', 'shed', 'police', 'fire', 'tunnel', 'wash'] },
+      { pic: 'house', col: '#f59a1c', all: ['house', 'barn', 'castle', 'bakery', 'windmill', 'lighthouse', 'tent', 'wheel'] },
       { pic: 'tree', col: '#35ad4c', all: ['tree', 'pine', 'apple', 'flowers', 'mushroom', 'rocks', 'boat', 'balloon'] },
       { pic: 'girl', col: '#2f8fe8', all: ['girl', 'boy', 'cow', 'sheep', 'pig', 'duck', 'dog', 'giraffe'] },
       { pic: 'steam', col: '#9b5de5', all: ['#0', '#1', '#2', 'shop'] }
@@ -510,8 +547,8 @@
     if (f.kind === 'train') return;
     for (i = 0; i < world.i.length; i++) { var it = world.i[i], D = A.ITEMS[it.k], h = D.h / 100 * BIG, up = D.fly ? 0.5 : 0, d = Math.max(Math.abs(it.x - x) / Math.max(0.6, D.r * BIG), Math.abs(it.y - up - h / 2 - y) / (h / 2 + 0.25)) * 0.74; if (d < best) { best = d; f.kind = 'item'; f.item = it; f.k = it.k; } }
     if (f.kind === 'item') return;
-    var n = world.p.length && T.nearest(world.p, x, y); if (n && n.d < 0.75) { f.kind = 'track'; f.piece = n.p; f.k = n.p.k; f.h = n.p.h; f.side = n.p.side || 1; }
-    else { var st = world.p.filter(function (p) { var q = T.centre(p); return p.k === 'station' && Math.hypot(q[0] - x, q[1] - y) < 1.1; })[0]; if (st) { f.kind = 'track'; f.piece = st; f.k = 'station'; f.h = st.h; f.side = st.side || 1; } }
+    var n = world.p.length && T.nearest(world.p, x, y); if (n && n.d < 0.75 && n.p.k !== 'turntable') { f.kind = 'track'; f.piece = n.p; f.k = n.p.k; f.h = n.p.h; f.side = n.p.side || 1; }
+    else { var st = world.p.filter(function (p) { return beside(p, x, y, 0.3); })[0] || (n && n.d < 0.75 && n.p); if (st) { f.kind = 'track'; f.piece = st; f.k = st.k; f.h = st.h; f.side = st.side || 1; } }
   });
   window.addEventListener('pointermove', function (e) {
     var f = fingers.get(e.pointerId); if (!f) return;
@@ -585,7 +622,9 @@
   function tapPiece(p) {
     var m = T.centre(p);
     if (p.k === 'switch') { p.sw = p.sw ? 0 : 1; Sound.play('click'); stars(m[0], m[1], 4); save(); return; }
-    if (playing) { Sound.play({ station: 'bell', crossing: 'ding', tunnel: 'boing', wash: 'bubble' }[p.k] || 'knock'); stars(m[0], m[1], 3); return; }
+    if (p.k === 'turntable') { if (!spins[p.id]) spins[p.id] = { t: 1.3, by: Math.PI }; Sound.play('ratchet'); return; }
+    if (p.k === 'shed' && !playing) { openShed(chosenTrain ? chosenTrain.slot : 0); return; }
+    if (playing) { Sound.play(STOPS[p.k] ? STOPS[p.k][1] : { crossing: 'ding', tunnel: 'boing', wash: 'bubble' }[p.k] || 'knock'); stars(m[0], m[1], 3); return; }
     // A loose curve flips over. A loose straight spins round.
     var idx = network().idx, a = T.mate(idx, p, 0), b = T.mate(idx, p, 1), others = world.p.filter(function (q) { return q !== p; }), q = null;
     if (!(a && b)) {
@@ -612,7 +651,7 @@
   }
   function openShed(slot) { saveNow(); shed.slot = slot; shed.sel = 0; shed.all = true; shed.slide = -W * 0.5; tab = 0; show('shed'); }
   function leaveShed(go) {
-    var s = shed.slot; tab = 4; show('world');
+    var s = shed.slot; tab = TRAYS.world.length - 1; show('world');
     trains.forEach(function (t) { fitTrain(t); pose(t); });
     if (go) { var t = trains.filter(function (q) { return q.slot === s; })[0] || sendTrain(s); chosenTrain = t; peek(t.pos[0][0], t.pos[0][1]); toot(t); }
     changed();
@@ -641,7 +680,7 @@
       cv.width = Math.round(15 * R * px); cv.height = Math.round(12.4 * R * px); k = cv.width / 17;
       var at = w.p.length ? T.centre(w.p[0]) : [27, 9], ox = Math.max(0, Math.min(T.W - 17, at[0] - 8.5)), oy = Math.max(0, Math.min(T.H - 14.1, at[1] - 5.5));
       var big = document.createElement('canvas'); big.width = T.W * k; big.height = T.H * k; var q = big.getContext('2d'); q.scale(k, k); A.terrain(q, th); bake(big, th, w.p, k);
-      w.p.forEach(function (p) { local(q, p, function () { A.over(q, p, 0, false); }); });
+      w.p.forEach(function (p) { A.stand(q, p, 0, false); local(q, p, function () { if (p.k === 'turntable') A.deck(q, 0); A.over(q, p, 0, false); }); });
       w.i.forEach(function (it) { q.save(); q.translate(it.x, it.y); q.scale(0.01 * BIG, 0.01 * BIG); A.ITEMS[it.k].draw(q, th); if (A.ITEMS[it.k].live) A.ITEMS[it.k].live(q, 0.4, 0); q.restore(); });
       g.drawImage(big, -ox * k, -oy * k); b.appendChild(cv);
       if (!w.p.length) [['tree', 'cow', 'barn'], ['pine', 'dog', 'lighthouse'], ['tent', 'duck', 'balloon']][n].forEach(function (f, i) { // nothing built yet: show what lives here
@@ -665,7 +704,7 @@
   function teach() {
     var h = $('hand'); if (hand || !h.animate) return;
     var from, to;
-    if (T.openEnds(world.p).length || !world.p.length) { if (tab !== 0) { tab = 0; tray(); } var r = $('cells').children[world.p.length ? 1 : 0].getBoundingClientRect(), e = T.openEnds(world.p)[0]; from = [r.left + r.width / 2, r.top + r.height / 2]; to = e ? [sx(e.x), sy(e.y)] : [viewW() / 2, H / 2]; to[0] = Math.max(60, Math.min(viewW() - 60, to[0])); to[1] = Math.max(60, Math.min(H - 60, to[1])); }
+    if (T.looseEnds(world.p).length || !world.p.length) { if (tab !== 0) { tab = 0; tray(); } var r = $('cells').children[world.p.length ? 1 : 0].getBoundingClientRect(), e = T.openEnds(world.p)[0]; from = [r.left + r.width / 2, r.top + r.height / 2]; to = e ? [sx(e.x), sy(e.y)] : [viewW() / 2, H / 2]; to[0] = Math.max(60, Math.min(viewW() - 60, to[0])); to[1] = Math.max(60, Math.min(H - 60, to[1])); }
     else { var b = $('big').getBoundingClientRect(); from = [b.left + b.width / 2, b.top + b.height * 1.4]; to = [from[0], b.top + b.height / 2]; }
     h.style.display = 'block'; function at(p, s) { return 'translate(' + (p[0] - 1.8 * R) + 'px,' + p[1] + 'px) scale(' + s + ')'; }
     hand = h.animate([{ transform: at(from, 1.2), opacity: 0 }, { transform: at(from, 1), opacity: 1, offset: 0.2 }, { transform: at(to, 1), opacity: 1, offset: 0.8 }, { transform: at(to, 1.2), opacity: 0 }], { duration: 2400, iterations: 2, easing: 'ease-in-out' });
@@ -707,6 +746,6 @@
   // The Android back gesture steps back a screen. On the home screen it does nothing, so little hands stay in the game.
   window.onBack = function () { if (screen === 'shed') leaveShed(false); else if (playing) setPlay(false); else if (screen === 'world') goHome(); };
   window.onSleep = function (s) { if (s) saveNow(); Sound.sleep(s); };
-  window.tiny = { state: function () { return { screen: screen, playing: playing, world: world, trains: trains, cam: cam, sx: sx, sy: sy, open: world ? T.openEnds(world.p).length : 0 }; } };
+  window.tiny = { step: function () { trains.forEach(function (t) { runTrain(t, 1 / 40); }); }, state: function () { return { screen: screen, playing: playing, world: world, trains: trains, cam: cam, sx: sx, sy: sy, open: world ? T.openEnds(world.p).length : 0 }; } };
   Sound.set(S.sound); soundIcon(); resize(); requestAnimationFrame(frame);
 })();

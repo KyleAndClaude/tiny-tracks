@@ -9,7 +9,10 @@
     straight: { shape: 'S', len: 3 }, short: { shape: 'S', len: 1 },
     curve: { shape: 'C', n: 2 }, bend: { shape: 'C', n: 1 }, 'switch': { shape: 'W' },
     bridge: { shape: 'S', len: 3 }, tunnel: { shape: 'S', len: 3 }, crossing: { shape: 'S', len: 3 },
-    station: { shape: 'S', len: 3, sided: true }, wash: { shape: 'S', len: 3 }
+    station: { shape: 'S', len: 3, sided: true }, wash: { shape: 'S', len: 3 }, shed: { shape: 'S', len: 3 },
+    grand: { shape: 'S', len: 3, sided: true }, halt: { shape: 'S', len: 3, sided: true },
+    police: { shape: 'S', len: 3, sided: true }, fire: { shape: 'S', len: 3, sided: true },
+    turntable: { shape: 'T' }
   };
   var W = 44, H = 30, MARGIN = 0.9;
   function mod8(h) { return ((h % 8) + 8) % 8; }
@@ -38,11 +41,16 @@
   }
   function build(p) {
     var K = KINDS[p.k], side = p.side || 1, out = { ends: [{ x: p.x, y: p.y, h: mod8(p.h + 4) }], paths: [] };
+    // Each path runs from connector `a` to connector `z`.
     function add(fn) {
-      var pts = [], e = fn(pts), cum = [0];
-      for (var i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      var pts = [], e = fn(pts);
       out.ends.push({ x: e[0], y: e[1], h: e[2] });
-      out.paths.push({ pts: pts, cum: cum, len: cum[cum.length - 1] });
+      path(pts, 0, out.ends.length - 1);
+    }
+    function path(pts, a, z) {
+      var cum = [0];
+      for (var i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      out.paths.push({ pts: pts, cum: cum, len: cum[cum.length - 1], a: a, z: z });
     }
     if (K.shape === 'S') add(function (q) { return line(q, p.x, p.y, p.h, steps(p.h, lenOf(p))); });
     else if (K.shape === 'C') add(function (q) {
@@ -50,7 +58,15 @@
       for (var i = 0; i < K.n; i++) e = arc(q, e[0], e[1], e[2], side);
       return e;
     });
-    else {
+    else if (K.shape === 'T') { // four connectors round a middle, joined every way: 0 faces 1, and 2 faces 3
+      var mx = p.x + D[p.h][0] * 2, my = p.y + D[p.h][1] * 2;
+      [0, 2, -2].forEach(function (t) { var h = mod8(p.h + t), d = D[h]; out.ends.push({ x: mx + d[0] * 2, y: my + d[1] * 2, h: h }); });
+      [[0, 1], [2, 3], [0, 2], [0, 3], [1, 2], [1, 3]].forEach(function (w) {
+        var pts = [], e = out.ends[w[0]];
+        line(pts, e.x, e.y, mod8(e.h + 4), 2); line(pts, mx, my, out.ends[w[1]].h, 2);
+        path(pts, w[0], w[1]);
+      });
+    } else {
       add(function (q) { return line(q, p.x, p.y, p.h, steps(p.h, 3)); });
       add(function (q) { return arc(q, p.x, p.y, p.h, side); });
     }
@@ -97,11 +113,14 @@
     if (l) for (var j = 0; j < l.length; j++) if (l[j].p !== p) return l[j];
     return null;
   }
+  // A turntable with two tracks on it works, so its other connectors need not be used.
+  function spare(idx, p) { return KINDS[p.k].shape === 'T' && [0, 1, 2, 3].filter(function (i) { return mate(idx, p, i); }).length > 1; }
+  function looseEnds(pieces) { return openEnds(pieces).filter(function (e) { return !e.spare; }); }
   function openEnds(pieces, idx) {
     idx = idx || index(pieces);
     var out = [];
     pieces.forEach(function (p) {
-      ends(p).forEach(function (e, i) { if (!mate(idx, p, i)) out.push({ x: e.x, y: e.y, h: e.h, p: p, i: i }); });
+      ends(p).forEach(function (e, i) { if (!mate(idx, p, i)) out.push({ x: e.x, y: e.y, h: e.h, p: p, i: i, spare: spare(idx, p) }); });
     });
     return out;
   }
@@ -145,7 +164,12 @@
       return joined || inside(attach('curve', e, 1, 0)) || inside(attach('curve', e, -1, 0));
     });
   }
-  function fits(p, pieces) { return inside(p) && canTurn(p, pieces) && !stacked(p, pieces); }
+  function roomBeside(p) { // a building next to the track has to be on the map too
+    if (!KINDS[p.k].sided) return true;
+    var c = centre(p), x = c[0] - Math.sin(c[2]) * (p.side || 1), y = c[1] + Math.cos(c[2]) * (p.side || 1);
+    return x > 1.2 && y > 1.2 && x < W - 1.2 && y < H - 1;
+  }
+  function fits(p, pieces) { return inside(p) && roomBeside(p) && canTurn(p, pieces) && !stacked(p, pieces); }
 
   // Put connector `ci` of a new piece onto an open end.
   function attach(k, end, side, ci, len) {
@@ -318,14 +342,31 @@
   function network(pieces) {
     return { idx: index(pieces), map: new Map(pieces.map(function (p) { return [p.id, p]; })), get: function (id) { return this.map.get(id); } };
   }
-  function chosen(p) { return KINDS[p.k].shape === 'W' ? (p.sw || 0) : 0; }
-  function nextSeg(net, s) {
-    var m = mate(net.idx, net.get(s.id), s.r ? 0 : s.b + 1);
-    return m && (m.i === 0 ? { id: m.p.id, b: chosen(m.p), r: false } : { id: m.p.id, b: m.i - 1, r: true });
+  // A train comes in at connector i. Which path does it take, and is that path driven in reverse?
+  // Points go where they are set. A turntable picks a different way out each time it is asked to `explore`.
+  function enter(net, p, i, explore) {
+    var shape = KINDS[p.k].shape, out = shape === 'W' && i === 0 ? (p.sw || 0) + 1 : i ? 0 : 1;
+    if (shape === 'T') {
+      out = [1, 0, 3, 2][i];
+      var via = p.via || [i, i];
+      if (!explore && via[0] !== via[1] && via.indexOf(i) >= 0) out = via[0] === i ? via[1] : via[0];
+      else for (var k = 1; k < 5; k++) { var j = (via[1] + k) % 4; if (j !== i && mate(net.idx, p, j)) { out = j; break; } }
+      if (explore) p.via = [i, out];
+    }
+    var b = 0, P = geo(p).paths;
+    while (!(P[b].a === i && P[b].z === out) && !(P[b].a === out && P[b].z === i)) b++;
+    return { b: b, r: P[b].a !== i };
   }
-  function prevSeg(net, s) {
-    var m = mate(net.idx, net.get(s.id), s.r ? s.b + 1 : 0);
-    return m && (m.i === 0 ? { id: m.p.id, b: chosen(m.p), r: true } : { id: m.p.id, b: m.i - 1, r: false });
+  function leaves(net, s, front) { // the connector at the front (or back) of a segment
+    var q = geo(net.get(s.id)).paths[s.b]; return s.r === front ? q.a : q.z;
+  }
+  function nextSeg(net, s, explore) {
+    var m = mate(net.idx, net.get(s.id), leaves(net, s, true)); if (!m) return null;
+    var e = enter(net, m.p, m.i, explore); return { id: m.p.id, b: e.b, r: e.r };
+  }
+  function prevSeg(net, s, explore) {
+    var m = mate(net.idx, net.get(s.id), leaves(net, s, false)); if (!m) return null;
+    var e = enter(net, m.p, m.i, explore); return { id: m.p.id, b: e.b, r: !e.r };
   }
   function total(net, t) { return t.segs.reduce(function (a, s) { return a + segLen(net, s); }, 0); }
   // Seat a train of length L with its front at `s` along a piece. It is cut short if the track is.
@@ -346,8 +387,8 @@
       var p = net.get(s.id);
       if (!p || !geo(p).paths[s.b]) return false;
       if (!i) return true;
-      var a = t.segs[i - 1], m = net.get(a.id) && mate(net.idx, net.get(a.id), a.r ? 0 : a.b + 1);
-      return !!m && m.p.id === s.id && m.i === (s.r ? s.b + 1 : 0);
+      var a = t.segs[i - 1], m = net.get(a.id) && mate(net.idx, net.get(a.id), leaves(net, a, true));
+      return !!m && m.p.id === s.id && m.i === leaves(net, s, false);
     }) && total(net, t) >= t.head - 1e-6;
   }
   // Move by ds (negative is backwards). Returns false when the end of the track stops it.
@@ -357,14 +398,14 @@
     if (ds > 0) {
       all = total(net, t);
       while (t.head > all) {
-        n = nextSeg(net, t.segs[t.segs.length - 1]);
+        n = nextSeg(net, t.segs[t.segs.length - 1], true);
         if (!n) { t.tail -= t.head - all; t.head = all; return false; }
         t.segs.push(n); all += segLen(net, n);
       }
       while (t.segs.length > 1 && t.tail > (l = segLen(net, t.segs[0]))) { t.segs.shift(); t.head -= l; t.tail -= l; }
     } else {
       while (t.tail < 0) {
-        n = prevSeg(net, t.segs[0]);
+        n = prevSeg(net, t.segs[0], true);
         if (!n) { t.head -= t.tail; t.tail = 0; return false; }
         t.segs.unshift(n); l = segLen(net, n); t.head += l; t.tail += l;
       }
@@ -398,7 +439,7 @@
   }
 
   var api = { D: D, W: W, H: H, KINDS: KINDS, mod8: mod8, geo: geo, ends: ends, centre: centre, at: at, index: index, mate: mate,
-    openEnds: openEnds, inside: inside, overlaps: overlaps, stacked: stacked, fits: fits, attach: attach, options: options, gapAhead: gapAhead, snap: snap,
+    openEnds: openEnds, looseEnds: looseEnds, inside: inside, overlaps: overlaps, stacked: stacked, fits: fits, attach: attach, options: options, gapAhead: gapAhead, snap: snap,
     solve: solve, lay: lay, network: network, seat: seat, valid: valid, advance: advance, locate: locate, nearest: nearest };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Track = api;
 })(this);
