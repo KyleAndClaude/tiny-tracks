@@ -915,8 +915,7 @@
   press('stop', function () { chosenTrain.off = !chosenTrain.off; Sound.play('ding'); driveIcons(); });
   press('toot', function () { chosenTrain.hop = 1; toot(chosenTrain); });
   press('slow', function () { S.speed = (S.speed + 1) % 3; Sound.play('tap'); driveIcons(); save(); });
-  press('sound', function () { S.sound = !S.sound; Sound.set(S.sound); Sound.play('tap'); soundIcon(); saveNow(); });
-  function settings(open) { $('settings').className = open ? 'open' : ''; $('zoomSet').setAttribute('aria-checked', S.zoom !== false); }
+  function settings(open) { $('settings').className = open ? 'open' : ''; $('soundSet').setAttribute('aria-checked', !!S.sound); $('zoomSet').setAttribute('aria-checked', S.zoom !== false); }
   function howTo(open) {
     $('help').className = open ? 'open' : ''; if (!open) return;
     $('helpZoom').style.display = S.zoom === false ? 'none' : '';
@@ -940,12 +939,12 @@
   $('help').addEventListener('pointerdown', function (e) { e.preventDefault(); if (e.target === $('help')) howTo(false); });
   press('cog', function () { Sound.play('tap'); settings(true); });
   press('setDone', function () { Sound.play('tap'); settings(false); });
+  press('soundSet', function () { S.sound = !S.sound; Sound.set(S.sound); Sound.play('tap'); settings(true); saveNow(); });
   press('zoomSet', function () { S.zoom = S.zoom === false; Sound.play('tap'); settings(true); saveNow(); });
   $('settings').addEventListener('pointerdown', function (e) { e.preventDefault(); if (e.target === $('settings')) settings(false); }); // a tap outside closes it
   var clearTimer = 0; // clearing takes a long press, so it cannot happen by accident
   press('clear', function () { $('clear').classList.add('held'); clearTimer = setTimeout(function () { $('clear').classList.remove('held'); clearTimer = 0; if (!world.p.length && !world.i.length) return; remember(); world.p.concat(world.i).forEach(function (o) { puffs(o.x, o.y); }); world.p = []; world.i = []; trains = []; Sound.play('poof'); changed(); }, 1250); });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (n) { $('clear').addEventListener(n, function () { clearTimeout(clearTimer); $('clear').classList.remove('held'); }); });
-  function soundIcon() { $('sound').className = 'round ' + (S.sound ? 'green' : 'red'); $('sound').innerHTML = '<svg viewBox="0 0 24 24"><path d="M2 9h5l6-5v16l-6-5H2z"/>' + (S.sound ? '<path d="M16 8q3 4 0 8" fill="none" stroke="#fff" stroke-width="2"/><path d="M19 5q5 7 0 14" fill="none" stroke="#fff" stroke-width="2"/>' : '<path d="m16 9 6 6m0-6-6 6" stroke="#fff" stroke-width="2.500"/>') + '</svg>'; }
   function cards() {
     $('cards').innerHTML = '';
     WORLDS.forEach(function (th, n) {
@@ -1027,5 +1026,5 @@
   window.onBack = function () { if ($('settings').className) settings(false); else if ($('help').className) howTo(false); else if ($('badges').className) badges(false); else if (screen === 'shed') leaveShed(false); else if (playing) setPlay(false); else if (screen === 'world') goHome(); };
   window.onSleep = function (s) { if (s) saveNow(); Sound.sleep(s); };
   window.tiny = { fresh: fresh, step: function () { trains.forEach(function (t) { runTrain(t, 1 / 40); }); machines(1 / 40); }, knob: function (id) { var q = knobAt(network().get(id)); return [sx(q[0]), sy(q[1])]; }, lift: function (id) { return liftBridge(network().get(id)); }, opened: function (id) { return opened(network().get(id)); }, state: function () { return { slots: S.slots, worlds: S.worlds, tally: S.tally, won: S.won, bridges: world ? bridges() : [], screen: screen, playing: playing, world: world, trains: trains, cam: cam, zoom: zoom, sx: sx, sy: sy, open: world ? T.openEnds(world.p).length : 0 }; } };
-  Sound.set(S.sound); soundIcon(); resize(); requestAnimationFrame(frame);
+  Sound.set(S.sound); resize(); requestAnimationFrame(frame);
 })();

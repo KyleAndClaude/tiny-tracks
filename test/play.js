@@ -169,12 +169,19 @@ const url = 'file://' + path.resolve(__dirname, '../assets/index.html'), shots =
       }
     }),
     ...[[960, 600], [1024, 600], [1280, 800], [1024, 768]].map(([w, h]) => run(`title screen fits, ${w}x${h}`, { width: w, height: h }, async t => {
-      const q = await t.p.evaluate(() => { const b = s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }; return { name: b('h1'), card: b('.card'), last: b('.card:last-child'), cog: b('#cog'), ask: b('#ask'), copy: b('#copy'), sound: b('#sound'), text: document.querySelector('#copy').textContent }; });
+      const q = await t.p.evaluate(() => { const b = s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }; return { name: b('h1'), card: b('.card'), last: b('.card:last-child'), cog: b('#cog'), ask: b('#ask'), copy: b('#copy'), text: document.querySelector('#copy').textContent }; });
       assert.equal(q.text, '\u00a9 Kyle Brown 2027'); assert.ok(q.name[1] >= 0 && q.name[3] <= q.card[1], 'the name is above the cards'); assert.ok(q.card[0] >= 0 && q.last[2] <= w); assert.ok(q.copy[3] <= h && q.copy[1] > q.card[3]);
-      assert.ok(q.cog[2] <= w && q.cog[1] >= 0 && q.cog[3] < q.last[1]); assert.ok(q.sound[2] < w * 0.35, 'the sound button is clear of the message'); assert.ok(q.ask[0] >= 0 && q.ask[1] >= 0 && q.ask[3] < q.card[1]); await t.pic(`title${w}x${h}`);
+      assert.ok(q.cog[2] <= w && q.cog[1] >= 0 && q.cog[3] < q.last[1]); assert.equal(await t.p.locator('#sound').count(), 0); assert.ok(q.ask[0] >= 0 && q.ask[1] >= 0 && q.ask[3] < q.card[1]); await t.pic(`title${w}x${h}`);
       await t.tap('#ask'); await t.wait(150); const o = await t.p.evaluate(() => { const r = document.querySelector('#helpBox').getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom, [...document.querySelectorAll('#helpBox li')].filter(l => l.scrollWidth > l.clientWidth + 1 || !l.querySelector('i').firstChild || !l.querySelector('svg,canvas').getBoundingClientRect().height).length]; });
       assert.ok(o[0] >= 0 && o[1] >= 0 && o[2] <= w && o[3] <= h, 'help fits on one page ' + o); assert.equal(o[4], 0); await t.pic(`help${w}x${h}`); await t.tap('#helpDone'); await t.wait(100);
       const shown = () => t.p.evaluate(() => document.querySelector('#help').offsetHeight > 0); assert.equal(await shown(), false); await t.tap('#ask'); assert.ok(await shown()); await t.tapAt(6, h / 2); assert.equal(await shown(), false, 'a tap outside closes it'); await t.tap('#ask'); await t.p.evaluate(() => onBack()); assert.equal(await shown(), false); assert.equal((await t.state()).screen, 'home');
+    })),
+    ...[HD8, { width: 1024, height: 768 }].map(size => run(`sound is turned on and off in Settings, ${size.width}x${size.height}`, size, async t => {
+      const on = () => t.p.getAttribute('#soundSet', 'aria-checked'), saved = () => t.p.evaluate(() => JSON.parse(localStorage.tinytracks1).sound);
+      await t.p.evaluate(() => { window.told = []; const s = Sound.set; Sound.set = v => { told.push(v); s(v); }; }); await t.tap('#cog'); assert.equal(await on(), 'true');
+      const b = await t.p.locator('#setBox').boundingBox(); assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= size.width && b.y + b.height <= size.height); await t.pic(`settings${size.width}`);
+      await t.tap('#soundSet'); assert.equal(await on(), 'false'); assert.equal(await saved(), false); assert.deepEqual(await t.p.evaluate(() => told), [false]); assert.equal(await t.p.getAttribute('#zoomSet', 'aria-checked'), 'true', 'zoom is left alone');
+      await t.p.reload(); await t.wait(400); await t.tap('#cog'); assert.equal(await on(), 'false', 'remembered'); await t.tap('#soundSet'); assert.equal(await on(), 'true'); assert.equal(await saved(), true); await t.tap('#setDone');
     })),
     run('pinching zooms the map, and Settings turns it off', HD8, async t => {
       const view = () => t.p.evaluate(() => { const s = tiny.state(); return { z: s.zoom, x: s.cam.x, y: s.cam.y, n: s.world.p.length }; }), at = (x, y) => t.p.evaluate(([x, y]) => { const s = tiny.state(); return [(x - s.sx(0)) / (s.sx(1) - s.sx(0)), (y - s.sy(0)) / (s.sy(1) - s.sy(0))]; }, [x, y]);
