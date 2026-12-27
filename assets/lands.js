@@ -89,6 +89,14 @@
   I.sungirl = { r: 0.35, h: 105, pal: true, snd: 'giggle', draw: function (c) { sunny(c, '#2fc0cf', '#a86a42', '#a86a42', '#2a1c16', true, '#f7e2a8'); } };
   I.sunboy = { r: 0.35, h: 105, pal: true, snd: 'giggle', draw: function (c) { sunny(c, '#ffd02e', '#2f7fe0', '#f2c39a', '#7b4a2a', false, '#f7e2a8'); } };
 
+  // People at the stations dress for the map they are on.
+  A.passenger = function (c, i, th) {
+    var p = A.PEOPLE[i % A.PEOPLE.length]; // [top, legs, skin, hair, dress?]
+    if (th === 'snow') parka(c, p[0], p[2], p[3], i % 2 ? '#fff' : '#f3e6d2');
+    else if (th === 'beach') sunny(c, p[0], p[1], p[2], p[3], p[4], ['#f7e2a8', '#ffffff', '#e9c98a'][i % 3]);
+    else person.apply(null, [c].concat(p));
+  };
+
   // What is in the toy box on each map: buildings, things that grow or lie about, and friends. The first of each is the picture on the tab.
   A.TOYS = {
     meadow: [['house', 'barn', 'castle', 'bakery', 'windmill', 'lighthouse', 'tent', 'wheel'], ['tree', 'pine', 'apple', 'flowers', 'mushroom', 'rocks', 'boat', 'balloon'], ['girl', 'boy', 'cow', 'sheep', 'pig', 'duck', 'dog', 'giraffe']],

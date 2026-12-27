@@ -419,7 +419,7 @@
     if (t.riders.length < 6) on.forEach(function (e, i) { ppl.splice(ppl.indexOf(e), 1); t.riders.push(e[0]); walkers.push({ who: e[0], from: place(p, e[1]), to: doorway(i), t: -when - 0.5, off: false }); when += 0.4; });
     return when + 1.7;
   }
-  function drawPerson(w, x, y, k, up) { c.save(); c.translate(x, y - (up || 0)); c.scale(0.86 * k, 0.86 * k); stamp(sprite('who' + w, 90, 130, 108, function (g) { A.passenger(g, w); })); c.restore(); }
+  function drawPerson(w, x, y, k, up) { c.save(); c.translate(x, y - (up || 0)); c.scale(0.86 * k, 0.86 * k); stamp(sprite('who' + w + theme, 90, 130, 108, function (g) { A.passenger(g, w, theme); })); c.restore(); }
   function drawCrowd(p) {
     crowd(p).forEach(function (e, i) {
       if (walkers.some(function (w) { return w.seat === e; })) return;
@@ -879,6 +879,16 @@
   press('slow', function () { S.speed = (S.speed + 1) % 3; Sound.play('tap'); driveIcons(); save(); });
   press('sound', function () { S.sound = !S.sound; Sound.set(S.sound); Sound.play('tap'); soundIcon(); saveNow(); });
   function settings(open) { $('settings').className = open ? 'open' : ''; $('zoomSet').setAttribute('aria-checked', S.zoom !== false); }
+  function howTo(open) {
+    $('help').className = open ? 'open' : ''; if (!open) return;
+    $('helpZoom').style.display = S.zoom === false ? 'none' : '';
+    if ($('helpCurve').firstChild) return; // the pictures are the game's own, made the first time
+    $('helpCurve').appendChild(pic('curve', 7, 7)); $('helpTrain').appendChild(pic('steam', 7, 7)); $('helpBear').innerHTML = $('bear').innerHTML.replace('id="paw"', ''); $('helpPlay').innerHTML = PLAY;
+    var h = $('helpHand').appendChild($('hand').cloneNode(true)); h.removeAttribute('id'); h.removeAttribute('style'); $('helpBroom').appendChild($('clear').querySelector('svg').cloneNode(true));
+  }
+  press('ask', function () { Sound.play('tap'); howTo(true); });
+  press('helpDone', function () { Sound.play('tap'); howTo(false); });
+  $('help').addEventListener('pointerdown', function (e) { e.preventDefault(); if (e.target === $('help')) howTo(false); });
   press('cog', function () { Sound.play('tap'); settings(true); });
   press('setDone', function () { Sound.play('tap'); settings(false); });
   press('zoomSet', function () { S.zoom = S.zoom === false; Sound.play('tap'); settings(true); saveNow(); });
@@ -965,7 +975,7 @@
   window.addEventListener('resize', resize);
   window.addEventListener('pagehide', saveNow);
   // The Android back gesture steps back a screen. On the home screen it does nothing, so little hands stay in the game.
-  window.onBack = function () { if ($('settings').className) settings(false); else if (screen === 'shed') leaveShed(false); else if (playing) setPlay(false); else if (screen === 'world') goHome(); };
+  window.onBack = function () { if ($('settings').className) settings(false); else if ($('help').className) howTo(false); else if (screen === 'shed') leaveShed(false); else if (playing) setPlay(false); else if (screen === 'world') goHome(); };
   window.onSleep = function (s) { if (s) saveNow(); Sound.sleep(s); };
   window.tiny = { fresh: fresh, step: function () { trains.forEach(function (t) { runTrain(t, 1 / 40); }); machines(1 / 40); }, knob: function (id) { var q = knobAt(network().get(id)); return [sx(q[0]), sy(q[1])]; }, lift: function (id) { return liftBridge(network().get(id)); }, opened: function (id) { return opened(network().get(id)); }, state: function () { return { slots: S.slots, worlds: S.worlds, bridges: world ? bridges() : [], screen: screen, playing: playing, world: world, trains: trains, cam: cam, zoom: zoom, sx: sx, sy: sy, open: world ? T.openEnds(world.p).length : 0 }; } };
   Sound.set(S.sound); soundIcon(); resize(); requestAnimationFrame(frame);

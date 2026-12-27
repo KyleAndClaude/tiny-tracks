@@ -28,7 +28,7 @@ To throw something away, drag it onto the tray. The blue arrow undoes. The broom
 
 - No adverts, purchases, accounts or internet use. The app asks for no Android permissions.
 - The Back gesture never leaves the app. To stop the Home gesture too, use Amazon Kids or your tablet's screen pinning.
-- The sound button and the settings cog are on the first screen.
+- The first screen has a sound button, a settings cog, and a question mark that opens a one-page guide.
 
 ### Install on a Fire tablet
 

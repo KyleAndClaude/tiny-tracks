@@ -15,11 +15,24 @@
   <div id="cards"></div>
   <p id="copy">&copy; Kyle Brown 2027</p>
   <button id="cog" class="round blue" aria-label="Settings"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M10.200 1.500h3.600l.6 2.900 1.900.8 2.500-1.600 2.500 2.500-1.600 2.500.8 1.900 2.900.6v3.600l-2.900.6-.8 1.900 1.600 2.500-2.500 2.500-2.500-1.600-1.900.8-.6 2.900h-3.600l-.6-2.900-1.900-.8-2.500 1.600-2.500-2.500 1.600-2.500-.8-1.900-2.900-.6v-3.600l2.900-.6.8-1.900-1.600-2.500 2.500-2.500 2.500 1.600 1.900-.8zM12 8.300a3.700 3.700 0 1 0 0 7.400 3.700 3.700 0 0 0 0-7.400z"/></svg></button>
+  <button id="ask" class="round blue" aria-label="Help"><svg viewBox="0 0 24 24"><path d="M7 8.500a5 5 0 1 1 7.600 4.300C12.700 14 12 14.700 12 16.500" fill="none" stroke="#fff" stroke-width="3.600" stroke-linecap="round"/><circle cx="12" cy="21.300" r="2.200"/></svg></button>
   <button id="sound" class="round" aria-label="Sound"></button>
   <div id="settings"><div id="setBox" role="dialog" aria-label="Settings">
     <h2>Settings</h2>
     <button id="zoomSet" role="switch" aria-checked="true"><span><b>Pinch to zoom</b><small>Two fingers make the map bigger or smaller</small></span><i></i></button>
     <button id="setDone">Done</button>
+  </div></div>
+  <div id="help"><div id="helpBox" role="dialog" aria-label="How to play">
+    <h2>How to play</h2>
+    <ul>
+      <li><i id="helpCurve"></i><b>Build</b><span>Drag a piece onto the map, or tap it to add it to the end.</span></li>
+      <li><i><svg id="helpBear" viewBox="8 14 96 104"></svg></i><b>Stuck?</b><span>Tap the bear and he will finish the track.</span></li>
+      <li><i id="helpPlay" class="go"></i><b>Play</b><span>Press the green button. Tap a train to hear its whistle.</span></li>
+      <li><i id="helpHand" class="look"></i><b>Look around</b><span>Drag the map to move it.<span id="helpZoom"> Pinch to zoom.</span></span></li>
+      <li><i id="helpBroom" class="bin"></i><b>Tidy up</b><span>Drag a piece back to the tray. Hold the broom to clear it all.</span></li>
+      <li><i id="helpTrain"></i><b>Make a train</b><span>Open the purple tab, then tap the hammer and spanner.</span></li>
+    </ul>
+    <button id="helpDone">Done</button>
   </div></div>
 </main>
 

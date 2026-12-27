@@ -638,7 +638,6 @@
   // Passengers: [top, legs, skin, hair, dress?]
   var PEOPLE = [['#ff7eb6', '#7a4b9d', '#8a5a3a', '#2a1c16', 1], ['#2f7fe0', '#454b59', '#ffd9b8', '#c9752d', 0], ['#ffd02e', '#2f7fe0', '#c98d5f', '#3b2a22', 0], ['#e8443a', '#ffb9a8', '#ffe3cc', '#f0c048', 1],
     ['#35ad4c', '#5a4438', '#6b4226', '#1c1512', 0], ['#9b5de5', '#454b59', '#f2c39a', '#1f2229', 1], ['#f59a1c', '#2257b8', '#e8b98f', '#dfe4ec', 0], ['#2fc0cf', '#7a4b9d', '#a86a42', '#2a1c16', 1]];
-  function passenger(c, i) { person.apply(null, [c].concat(PEOPLE[i % PEOPLE.length])); }
   function face(c, x, y, w) {
     dot(c, x - w, y, 2.3, '#2a2320'); dot(c, x + w, y, 2.3, '#2a2320'); dot(c, x - w * 1.6, y + 5, 3, 'rgba(255,90,90,.35)'); dot(c, x + w * 1.6, y + 5, 3, 'rgba(255,90,90,.35)');
     c.beginPath(); c.arc(x, y + 3, 4.5, 0.25, 2.9); c.strokeStyle = '#7b3a2a'; c.lineWidth = 2; c.lineCap = 'round'; c.stroke();
@@ -752,5 +751,5 @@
     c.restore();
   }
   root.Art = { shade: shade, rr: rr, box: box, dot: dot, poly: poly, stroke: stroke, ENGINES: ENGINES, WAGONS: WAGONS, PAINTS: PAINTS, def: def, side: side, top: top,
-    shadow: shadow, legs: legs, face: face, person: person, glass: glass, logo: logo, steam: steam, name: name(), track: track, overpass: overpass, joints: joints, points: points, slider: slider, knob: knob, dial: dial, wayOut: wayOut, PORT: PORT, BESIDE: BESIDE, under: under, over: over, deck: deck, crate: crate, boom: boom, leaves: leaves, skiff: skiff, raise: raise, passenger: passenger, PEOPLE: PEOPLE, STANDS: STANDS, stand: stand, standAt: standAt, ITEMS: ITEMS, THEMES: THEMES, wet: wet, terrain: terrain, icon: icon };
+    shadow: shadow, legs: legs, face: face, person: person, glass: glass, logo: logo, steam: steam, name: name(), track: track, overpass: overpass, joints: joints, points: points, slider: slider, knob: knob, dial: dial, wayOut: wayOut, PORT: PORT, BESIDE: BESIDE, under: under, over: over, deck: deck, crate: crate, boom: boom, leaves: leaves, skiff: skiff, raise: raise, PEOPLE: PEOPLE, STANDS: STANDS, stand: stand, standAt: standAt, ITEMS: ITEMS, THEMES: THEMES, wet: wet, terrain: terrain, icon: icon };
 })(this);
