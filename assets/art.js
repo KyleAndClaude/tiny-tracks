@@ -383,6 +383,21 @@
     });
     wood(c, P);
   }
+  // Where one line crosses another, the top one becomes a bridge, with stone arches for the line underneath.
+  function overpass(c, X) {
+    var col = X.k === 'bridge' ? '#2f7fe0' : '#e8443a', P = X.pts; c.lineCap = 'butt'; c.lineJoin = 'round';
+    X.below.forEach(function (b) { stroke(c, b.pts, 0.86, 'rgba(25,25,40,.3)'); });
+    stroke(c, P.slice(2, -2).map(function (a) { return [a[0] + 0.1, a[1] + 0.24]; }), 1.3, 'rgba(15,20,35,.3)');
+    stroke(c, P, 1.26, shade(col, -0.35)); stroke(c, P, 1.14, col); stroke(c, off(P, -0.53), 0.05, shade(col, 0.5)); wood(c, [{ pts: P }]);
+    X.below.forEach(function (b) {
+      [-1, 1].forEach(function (d) {
+        var mid = d * 0.6 * b.cot, w = 0.5 / b.sin + 0.12, l = P.filter(function (a) { return Math.hypot(a[0] - b.x, a[1] - b.y) < 2.4 && Math.abs((a[0] - b.x) * Math.cos(b.a) + (a[1] - b.y) * Math.sin(b.a) - mid) < w; }); if (l.length < 2) return;
+        l = off(l, d * 0.6 * (Math.cos(l[0][2] - b.a) > 0 ? 1 : -1)); stroke(c, l, 0.27, '#7d8594'); stroke(c, l, 0.19, '#d9dce3');
+        for (var i = 2; i < l.length - 1; i += 2) dot(c, l[i][0], l[i][1], 0.03, '#a3a9b6');
+      });
+    });
+    [P[0], P[P.length - 1]].forEach(function (a) { [-0.58, 0.58].forEach(function (d) { c.save(); c.translate(a[0] - Math.sin(a[2]) * d, a[1] + Math.cos(a[2]) * d); c.rotate(a[2]); box(c, -0.17, -0.17, 0.34, 0.34, 0.07, '#7d8594'); box(c, -0.13, -0.14, 0.26, 0.26, 0.05, '#e6e8ed'); c.restore(); }); });
+  }
   // The little jigsaw knobs, drawn after all the wood so neighbours do not hide them.
   function joints(c, p) {
     T.ends(p).forEach(function (e, i) {
@@ -664,5 +679,5 @@
     c.restore();
   }
   root.Art = { shade: shade, rr: rr, box: box, dot: dot, poly: poly, stroke: stroke, ENGINES: ENGINES, WAGONS: WAGONS, PAINTS: PAINTS, def: def, side: side, top: top,
-    track: track, joints: joints, points: points, slider: slider, knob: knob, dial: dial, wayOut: wayOut, PORT: PORT, BESIDE: BESIDE, under: under, over: over, deck: deck, crate: crate, boom: boom, leaves: leaves, skiff: skiff, raise: raise, passenger: passenger, PEOPLE: PEOPLE, STANDS: STANDS, stand: stand, standAt: standAt, ITEMS: ITEMS, THEMES: THEMES, wet: wet, terrain: terrain, icon: icon };
+    track: track, overpass: overpass, joints: joints, points: points, slider: slider, knob: knob, dial: dial, wayOut: wayOut, PORT: PORT, BESIDE: BESIDE, under: under, over: over, deck: deck, crate: crate, boom: boom, leaves: leaves, skiff: skiff, raise: raise, passenger: passenger, PEOPLE: PEOPLE, STANDS: STANDS, stand: stand, standAt: standAt, ITEMS: ITEMS, THEMES: THEMES, wet: wet, terrain: terrain, icon: icon };
 })(this);

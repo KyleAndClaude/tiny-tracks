@@ -39,7 +39,7 @@
   var world = null, theme = 'meadow', screen = 'home', playing = false, trains = [], net = null, nextId = 1;
   var W = 0, H = 0, R = 16, px = 1, U = 50, cam = { x: 26, y: 9 }, camTo = null;
   var ground = document.createElement('canvas'), bg = document.createElement('canvas'), groundFor = '', dirty = true, PU = 50;
-  var bits = [], pops = [], past = [], time = 0, tab = 0, lastSide = 1, lastId = 0, chosenTrain = null, looseCam = 0, idle = 0, taught = 0;
+  var bits = [], pops = [], past = [], time = 0, tab = 0, lastSide = 1, lastId = 0, chosenTrain = null, idle = 0, taught = 0;
   var fingers = new Map(), sprites = {};
 
   function viewW() { return W - (playing ? 0 : TRAY * R); }
@@ -64,6 +64,8 @@
     tray();
   }
   function network() { return net || (net = T.network(world.p)); }
+  function lifted(p, s, a) { return p.k === 'hill' ? A.raise(p, s, a) : a; }
+  function bridges() { var n = network(); return n.cross || (n.cross = T.crossings(n, lifted)); } // where one line passes over another
 
   // ---- pictures kept ready ------------------------------------------------------
   function bake(cv, th, pieces, scale) {
@@ -315,6 +317,29 @@
   function horn(k) { return k === 'tram' ? 'bell' : A.ENGINES[k].smoke ? 'whistle' : 'honk'; }
   function toot(t) { Sound.play(horn(S.slots[t.slot][0].t)); }
 
+  // Is one of these cars on a bridge that the other is going under?
+  function apart(t, i, o, j, x, y) {
+    var X = bridges(); if (!X.length) return false; var a = T.locate(network(), t, t.head - t.cars[i].off)[3].id, b = T.locate(network(), o, o.head - o.cars[j].off)[3].id;
+    return X.some(function (Q) { return Q.spans.some(function (q) { return Math.hypot(q.x - x, q.y - y) < 2.6 && ((q.over[a] && q.under[b] && !q.over[b] && !q.under[a]) || (q.over[b] && q.under[a] && !q.over[a] && !q.under[b])); }); });
+  }
+  function drawBridgeOver(b) { // drawn once, then kept as a picture until the track or the screen size changes
+    var z = U * px, k = b.pic;
+    if (!k || k.z !== z) {
+      var x = b.pts.concat.apply(b.pts, b.below.map(function (q) { return q.pts; })), x0 = 99, y0 = 99, x1 = -99, y1 = -99, cv = document.createElement('canvas'), g;
+      x.forEach(function (a) { x0 = Math.min(x0, a[0]); x1 = Math.max(x1, a[0]); y0 = Math.min(y0, a[1]); y1 = Math.max(y1, a[1]); }); x0 -= 1; y0 -= 1;
+      cv.width = Math.ceil((x1 + 1 - x0) * z); cv.height = Math.ceil((y1 + 1 - y0) * z); g = cv.getContext('2d'); g.setTransform(z, 0, 0, z, -x0 * z, -y0 * z); A.overpass(g, b);
+      k = b.pic = { z: z, x: x0, y: y0, cv: cv };
+    }
+    c.drawImage(k.cv, k.x, k.y, k.cv.width / z, k.cv.height / z);
+  }
+  // Which bridge each car is on, if any, so it can be drawn above that one and below any higher ones.
+  function levels(t) {
+    var n = network(), X = bridges().filter(function (b) { return b.parts.some(function (h) { return t.segs.some(function (g) { return g.id === h.id; }); }); });
+    t.lev = t.cars.map(function (q) {
+      var top = -1; if (X.length) for (var k = -2; k < 3; k++) { var g = T.locate(n, t, Math.max(t.tail, Math.min(t.head, t.head - q.off + k * q.len / 4))); X.forEach(function (b) { if (b.rank > top && b.parts.some(function (h) { return h.id === g[3].id && h.b === g[3].b && g[4] > h.s0 - 0.02 && g[4] < h.s1 + 0.02; })) top = b.rank; }); }
+      return top;
+    });
+  }
   function runTrain(t, dt) {
     var goal = t.off || t.wait > 0 ? 0 : SPEEDS[S.speed], n = network();
     t.wait -= dt; t.cool -= dt; if (t.spin > 0) t.spin -= dt;
@@ -322,8 +347,8 @@
     var fx = front[0] + Math.cos(a) * (car.len / 2 + 0.7), fy = front[1] + Math.sin(a) * (car.len / 2 + 0.7);
     if (goal && t.cool <= 0) trains.forEach(function (o) {
       if (o === t) return;
-      o.pos.forEach(function (q) {
-        if (!goal || Math.hypot(q[0] - fx, q[1] - fy) > 1.05) return;
+      o.pos.forEach(function (q, i) {
+        if (!goal || Math.hypot(q[0] - fx, q[1] - fy) > 1.05 || apart(t, t.dir > 0 ? 0 : t.cars.length - 1, o, i, fx, fy)) return;
         if (Math.cos(q[2] + (o.dir > 0 ? 0 : Math.PI) - a) > 0.4) { goal = Math.min(goal, o.v * 0.8); if (o.off) { turn(t); goal = 0; } } // follow behind
         else { turn(t); goal = 0; }                                                                                                     // meet: bounce back
       });
@@ -461,7 +486,7 @@
   }
   function nextWay(p) { if (p.k === 'switch') { setWay(p, p.sw ? 0 : 1); return; } var l = ways(p), i = l.indexOf(p.out); setWay(p, l[(i + 1) % l.length]); }
   function pull(f) {
-    var p = f.piece, x = wx(f.x), y = wy(f.y); looseCam = Math.max(looseCam, 0.8);
+    var p = f.piece, x = wx(f.x), y = wy(f.y);
     if (p.k === 'switch') {
       var l = T.lever(p), v = Math.max(0, Math.min(1, (1.6 - (x - l.x) * l.nx - (y - l.y) * l.ny) / 0.75)); levers[p.id] = v;
       if (p.sw ? v < 0.4 : v > 0.6) f.did = setWay(p, p.sw ? 0 : 1) || f.did;
@@ -508,8 +533,12 @@
       else { var k = 0.5 + 0.5 * Math.sin(time * 4); A.dot(c, 0.3, 0, 0.42 + k * 0.16, 'rgba(255,255,255,' + (0.3 + 0.2 * k) + ')'); A.dot(c, 0.3, 0, 0.25 + k * 0.05, '#ffd02e'); }
       c.restore();
     });
-    trains.forEach(drawTrain);
+    trains.forEach(levels); trains.forEach(function (t) { drawTrain(t, -1); });
     world.p.forEach(function (p) { if (near2(p) && !popping(p)) { above(p, trains.length && playing && near(p, p.k === 'crossing' ? 3.2 : p.k === 'shed' ? 2.2 : 1.7)); if (p.k === 'crane') drawCrane(p); if (CALLS[p.k]) drawCrowd(p); } });
+    bridges().forEach(function (b, i, all) {
+      if (b.x > vx0 - 3 && b.x < x1 + 1 && b.y > vy0 - 3 && b.y < y1 && !b.parts.some(function (h) { return popping(network().get(h.id)); })) drawBridgeOver(b);
+      if (!all[i + 1] || all[i + 1].rank !== b.rank) trains.forEach(function (t) { drawTrain(t, b.rank); });
+    });
     drawWalkers();
     world.i.slice().sort(function (a, b) { return (A.ITEMS[a.k].fly ? 99 : 0) + a.y - (A.ITEMS[b.k].fly ? 99 : 0) - b.y; }).forEach(function (it) {
       if (it.vx !== undefined) { it.vx += (it.x - it.vx) * Math.min(1, dt * 9); it.vy += (it.y - it.vy) * Math.min(1, dt * 9); if (Math.abs(it.vx - it.x) + Math.abs(it.vy - it.y) < 0.02) { delete it.vx; delete it.vy; } }
@@ -539,13 +568,14 @@
     if (D.live) { c.scale(0.01, 0.01); D.live(c, time, a); }
     c.restore();
   }
-  function drawTrain(t) {
+  function drawTrain(t, lev) { // only the cars at this level
+    if (t.lev.indexOf(lev) < 0) return;
     t.pos.forEach(function (a, i) {
-      if (!i) return; var b = t.pos[i - 1];
+      if (!i || Math.max(t.lev[i], t.lev[i - 1]) !== lev) return; var b = t.pos[i - 1];
       A.stroke(c, [[a[0] + Math.cos(a[2]) * t.cars[i].len * 0.45, a[1] + Math.sin(a[2]) * t.cars[i].len * 0.45], [b[0] - Math.cos(b[2]) * t.cars[i - 1].len * 0.45, b[1] - Math.sin(b[2]) * t.cars[i - 1].len * 0.45]], 0.13, '#30343f');
     });
-    t.pos.forEach(function (a, i) { car(t.cars[i], a, (a[3] || 1) * (i || !t.hop ? 1 : 1 + 0.12 * Math.sin(t.hop * 12))); });
-    if (t.cargo && t.cars.length > 1) { var q = t.pos[cargoCar(t)]; c.save(); c.translate(q[0], q[1]); c.rotate(q[2]); c.scale(0.01 * (q[3] || 1), 0.01 * (q[3] || 1)); A.crate(c, 0, 0, 40, t.cargo); c.restore(); } if (t.hop) t.hop = Math.max(0, t.hop - 0.02);
+    t.pos.forEach(function (a, i) { if (t.lev[i] === lev) car(t.cars[i], a, (a[3] || 1) * (i || !t.hop ? 1 : 1 + 0.12 * Math.sin(t.hop * 12))); });
+    if (t.cargo && t.cars.length > 1 && t.lev[cargoCar(t)] === lev) { var q = t.pos[cargoCar(t)]; c.save(); c.translate(q[0], q[1]); c.rotate(q[2]); c.scale(0.01 * (q[3] || 1), 0.01 * (q[3] || 1)); A.crate(c, 0, 0, 40, t.cargo); c.restore(); } if (t.hop && t.lev[0] === lev) t.hop = Math.max(0, t.hop - 0.02);
   }
   function car(v, a, k) { c.save(); c.translate(a[0], a[1]); c.rotate(a[2]); c.scale(k, k); stamp(sprite('top' + v.t + v.c, 240, 100, 50, function (g) { A.top(g, v.t, v.c); })); c.restore(); }
   function drawHeld(f) {
@@ -684,7 +714,7 @@
     if (screen === 'shed') { f.n = shedAt(f.x, f.y); f.kind = f.n >= 0 ? 'car' : 'none'; return; }
     var x = wx(f.x), y = wy(f.y), best = 0.75, i;
     f.kind = 'pan';
-    if ((f.piece = leverNear(x, y))) { f.kind = 'lever'; looseCam = Math.max(looseCam, 1.5); return; } // the sliders come first
+    if ((f.piece = leverNear(x, y))) { f.kind = 'lever'; return; } // the sliders come first
     trains.forEach(function (t) { t.pos.forEach(function (a) { if (Math.hypot(a[0] - x, a[1] - y) < 0.95) { f.kind = 'train'; f.train = t; f.slot = t.slot; } }); });
     if (f.kind === 'train') return;
     for (i = 0; i < world.i.length; i++) { var it = world.i[i], D = A.ITEMS[it.k], h = D.h / 100 * BIG, up = D.fly ? 0.5 : 0, d = Math.max(Math.abs(it.x - x) / Math.max(0.6, D.r * BIG), Math.abs(it.y - up - h / 2 - y) / (h / 2 + 0.25)) * 0.74; if (d < best) { best = d; f.kind = 'item'; f.item = it; f.k = it.k; } }
@@ -697,7 +727,7 @@
     f.x = e.clientX; f.y = e.clientY; idle = 0;
     if (!f.moved && Math.hypot(f.x - f.x0, f.y - f.y0) > R * 0.9) { f.moved = true; lift(f); }
     if (f.kind === 'lever' && f.moved) pull(f);
-    if (f.kind === 'pan' && f.moved && !held()) { cam.x = f.camX - (f.x - f.x0) / U; cam.y = f.camY - (f.y - f.y0) / U; clampCam(cam); camTo = null; looseCam = 4; }
+    if (f.kind === 'pan' && f.moved && !held()) { cam.x = f.camX - (f.x - f.x0) / U; cam.y = f.camY - (f.y - f.y0) / U; clampCam(cam); camTo = null; }
     if (f.lifted) $('tray').classList.toggle('over', f.x > viewW());
   });
   function lift(f) {
@@ -760,7 +790,7 @@
       return;
     }
     if (f.kind === 'lever') { nextWay(f.piece); return; }
-    if (f.kind === 'train') { chosenTrain = f.train; f.train.hop = 1; looseCam = 0; toot(f.train); driveIcons(); return; }
+    if (f.kind === 'train') { chosenTrain = f.train; f.train.hop = 1; toot(f.train); driveIcons(); return; }
     if (f.kind === 'item') { f.item.act = 1; Sound.play(A.ITEMS[f.item.k].snd); return; }
     if (f.kind === 'track') { tapPiece(f.piece); return; }
     stars(wx(f.x), wy(f.y), 4); Sound.play('tap');
@@ -793,7 +823,9 @@
   }
   function setPlay(v) {
     if (v && !trains.length) { sendTrain(0); }
-    playing = v; if (v) { chosenTrain = chosenTrain || trains[0]; looseCam = 0; trains.forEach(function (t) { t.off = false; t.wait = 0.4; }); toot(chosenTrain); } else { Sound.play('tap'); save(); }
+    var was = viewW(); playing = v; cam.x += (viewW() - was) / 2 / U; clampCam(cam); camTo = null; // the menu slides away, but the map stays where it is
+    if (v) { chosenTrain = chosenTrain || trains[0]; var e = chosenTrain.pos[0], ex = sx(e[0]), ey = sy(e[1]); if (ex < 0 || ex > W || ey < 0 || ey > H) peek(e[0], e[1]); // only move if the train is out of sight
+      trains.forEach(function (t) { t.off = false; t.wait = 0.4; }); toot(chosenTrain); } else { Sound.play('tap'); save(); }
     show('world'); driveIcons();
   }
   function openShed(slot) { saveNow(); shed.slot = slot; shed.sel = 0; shed.all = true; shed.slide = -W * 0.5; tab = 0; show('shed'); }
@@ -813,7 +845,7 @@
   press('undo', undo); press('bear', help); press('stopPlay', function () { setPlay(false); });
   press('big', function () { if (screen === 'shed') leaveShed(true); else setPlay(true); });
   press('stop', function () { chosenTrain.off = !chosenTrain.off; Sound.play('ding'); driveIcons(); });
-  press('toot', function () { chosenTrain.hop = 1; looseCam = 0; toot(chosenTrain); });
+  press('toot', function () { chosenTrain.hop = 1; toot(chosenTrain); });
   press('slow', function () { S.speed = (S.speed + 1) % 3; Sound.play('tap'); driveIcons(); save(); });
   press('sound', function () { S.sound = !S.sound; Sound.set(S.sound); Sound.play('tap'); soundIcon(); saveNow(); });
   var clearTimer = 0; // clearing takes a long press, so it cannot happen by accident
@@ -828,6 +860,7 @@
       var at = w.p.length ? T.centre(w.p[0]) : [27, 9], ox = Math.max(0, Math.min(T.W - 17, at[0] - 8.5)), oy = Math.max(0, Math.min(T.H - 14.1, at[1] - 5.5));
       var big = document.createElement('canvas'); big.width = T.W * k; big.height = T.H * k; var q = big.getContext('2d'); q.scale(k, k); A.terrain(q, th); bake(big, th, w.p, k);
       w.p.forEach(function (p) { if (p.k === 'switch') { A.points(q, p, 0); A.slider(q, p, p.sw ? 1 : 0, 0); } A.stand(q, p, 0, false); local(q, p, function () { if (p.k === 'turntable') A.deck(q, 0); if (p.k === 'drawbridge') A.leaves(q, T.geo(p).paths[0].len * 50, 0, 0); if (p.k === 'crane') A.boom(q, p.side || 1, 0, 0, ''); A.over(q, p, 0, false); }); });
+      T.crossings(T.network(w.p), lifted).forEach(function (b) { A.overpass(q, b); });
       w.i.forEach(function (it) { q.save(); q.translate(it.x, it.y); q.scale(0.01 * BIG, 0.01 * BIG); A.ITEMS[it.k].draw(q, th); if (A.ITEMS[it.k].live) A.ITEMS[it.k].live(q, 0.4, 0); q.restore(); });
       g.drawImage(big, -ox * k, -oy * k); b.appendChild(cv);
       if (!w.p.length) [['tree', 'cow', 'barn'], ['pine', 'dog', 'lighthouse'], ['tent', 'duck', 'balloon']][n].forEach(function (f, i) { // nothing built yet: show what lives here
@@ -865,16 +898,14 @@
     var dt = Math.min(0.05, (now - lastT) / 1000 || 0); lastT = now; time += dt;
     if (screen === 'home') { drawHome(); return; }
     if (screen === 'shed') { drawShed(dt); follow(); return; }
+    if (camTo) { cam.x += (camTo.x - cam.x) * Math.min(1, dt * 5); cam.y += (camTo.y - cam.y) * Math.min(1, dt * 5); if (Math.abs(cam.x - camTo.x) + Math.abs(cam.y - camTo.y) < 0.02) camTo = null; }
     if (playing) {
       trains.forEach(function (t) { runTrain(t, dt); });
-      looseCam -= dt;
-      if (looseCam <= 0 && chosenTrain) { var q = clampCam({ x: chosenTrain.pos[0][0], y: chosenTrain.pos[0][1] }), k = Math.min(1, dt * 2.5); cam.x += (q.x - cam.x) * k; cam.y += (q.y - cam.y) * k; }
       if ((watch -= dt) < 0) { // friends jump up when a train goes by, and the crossing rings
         watch = 0.45; world.i.forEach(function (it) { if (A.ITEMS[it.k].pal && !it.act && trains.some(function (t) { return t.v > 0.3 && Math.hypot(t.pos[0][0] - it.x, t.pos[0][1] - it.y) < 2.6; })) it.act = 0.8; });
         if (world.p.some(function (p) { return p.k === 'crossing' && near(p, 3.2); })) Sound.play('ding');
       }
     } else {
-      if (camTo) { cam.x += (camTo.x - cam.x) * Math.min(1, dt * 5); cam.y += (camTo.y - cam.y) * Math.min(1, dt * 5); if (Math.abs(cam.x - camTo.x) + Math.abs(cam.y - camTo.y) < 0.02) camTo = null; }
       if ((idle += dt) > 9 && taught < 4) { idle = -3; teach(); }
       var f = held();
       if (f && f.x < viewW()) { // near an edge, the map slides along
@@ -893,6 +924,6 @@
   // The Android back gesture steps back a screen. On the home screen it does nothing, so little hands stay in the game.
   window.onBack = function () { if (screen === 'shed') leaveShed(false); else if (playing) setPlay(false); else if (screen === 'world') goHome(); };
   window.onSleep = function (s) { if (s) saveNow(); Sound.sleep(s); };
-  window.tiny = { step: function () { trains.forEach(function (t) { runTrain(t, 1 / 40); }); machines(1 / 40); }, knob: function (id) { var q = knobAt(network().get(id)); return [sx(q[0]), sy(q[1])]; }, lift: function (id) { return liftBridge(network().get(id)); }, opened: function (id) { return opened(network().get(id)); }, state: function () { return { slots: S.slots, screen: screen, playing: playing, world: world, trains: trains, cam: cam, sx: sx, sy: sy, open: world ? T.openEnds(world.p).length : 0 }; } };
+  window.tiny = { step: function () { trains.forEach(function (t) { runTrain(t, 1 / 40); }); machines(1 / 40); }, knob: function (id) { var q = knobAt(network().get(id)); return [sx(q[0]), sy(q[1])]; }, lift: function (id) { return liftBridge(network().get(id)); }, opened: function (id) { return opened(network().get(id)); }, state: function () { return { slots: S.slots, bridges: world ? bridges() : [], screen: screen, playing: playing, world: world, trains: trains, cam: cam, sx: sx, sy: sy, open: world ? T.openEnds(world.p).length : 0 }; } };
   Sound.set(S.sound); soundIcon(); resize(); requestAnimationFrame(frame);
 })();

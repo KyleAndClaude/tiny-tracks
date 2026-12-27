@@ -133,3 +133,13 @@ test('a turntable knob decides the way out', () => {
   for (const out of [1, 2, 3]) { tt.out = out; assert.equal(go(0), out); assert.equal(go(0), out); }
   tt.out = 0; assert.notEqual(go(0), 0, 'never straight back where it came from');
 });
+
+test('lines that cross become bridges, and lines that join do not', () => {
+  const X = l => T.crossings(T.network(ids(l)));
+  const across = T.lay(12, 10, 0, ['straight', 'straight', 'straight']), down = T.lay(16, 5, 2, ['straight', 'straight', 'straight']);
+  let x = X([...across, ...down]); assert.equal(x.length, 1); assert.ok(Math.hypot(x[0].x - 16, x[0].y - 10) < 0.01); assert.ok(x[0].parts.every(q => q.id > across.length || !q.id), 'the newer line is on top');
+  assert.equal(X([...T.lay(13, 10, 0, ['straight', 'straight']), ...T.lay(16, 7, 2, ['straight', 'straight'])]).length, 1, 'joints meeting at one point are one crossing');
+  const b = [...T.lay(12, 10, 0, ['straight', 'bridge', 'straight']), ...down]; x = X(b); assert.equal(x[0].k, 'bridge', 'a bridge piece always goes on top');
+  assert.equal(X([...across, ...T.lay(16, 10, 2, ['straight'])]).length, 0, 'a track that stops there does not cross');
+  assert.equal(X(T.lay(16, 5, 0, ['switch+', 'straight', 'curve+', 'curve+', 'straight', 'straight', 'curve+', 'curve+'])).length, 0, 'a loop with points');
+});

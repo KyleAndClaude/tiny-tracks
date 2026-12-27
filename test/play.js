@@ -166,6 +166,19 @@ const url = 'file://' + path.resolve(__dirname, '../assets/index.html'), shots =
         await t.tap('#stopPlay'); await t.wait(400);
       }
     }),
+    run('trains pass over and under each other, and the picture stays still', HD8, async t => {
+      await t.tap('.card'); await t.wait(300);
+      await t.p.evaluate(() => {
+        const w = tiny.state().world; w.p.length = 0; let id = 0; const add = l => l.forEach(p => { p.id = ++id; w.p.push(p); });
+        add(Track.lay(18, 4, 0, ['straight', 'straight', 'curve+', 'curve+', 'straight', 'straight', 'curve+', 'curve+'])); add(Track.lay(20, 7, 0, ['straight', 'straight', 'curve+', 'short', 'curve+', 'straight', 'straight', 'curve+', 'short', 'curve+'])); onBack();
+      });
+      await t.wait(200); await t.tap('.card'); await t.wait(300); assert.equal((await t.state()).open, 0); assert.ok(await t.p.evaluate(() => tiny.state().bridges.length) >= 2);
+      await t.tap('[data-tab="5"]'); await t.tap('.cell >> nth=0'); await t.wait(700); await t.drag(await t.mid('.cell >> nth=1'), await t.p.evaluate(() => { const s = tiny.state(); return [s.sx(24), s.sy(14.7)]; })); await t.wait(700);
+      const spot = () => t.p.evaluate(() => { const s = tiny.state(); return [s.sx(22), s.sy(8)]; }), a = await spot(); await t.pic('cross-build'); await t.tap('#big'); await t.wait(500); const b = await spot(); await t.wait(2500); await t.pic('cross-play'); const e = await spot();
+      assert.ok(Math.hypot(b[0] - a[0], b[1] - a[1]) < 1, 'nothing jumps when play starts ' + a + ' ' + b); assert.ok(Math.hypot(b[0] - e[0], b[1] - e[1]) < 0.01, 'or while the trains run');
+      const r = await t.p.evaluate(() => { const s = tiny.state(), d = s.trains.map(q => q.dir); let turns = 0, met = 0; for (let i = 0; i < 12000; i++) { tiny.step(); s.trains.forEach((q, k) => { if (q.dir !== d[k]) { turns++; d[k] = q.dir; } }); if (s.trains.length > 1 && s.trains[0].pos.some(p => s.trains[1].pos.some(o => Math.hypot(p[0] - o[0], p[1] - o[1]) < 0.7))) met++; } return { n: s.trains.length, turns, met }; });
+      assert.ok(r.n === 2 && r.met > 10, 'they do meet at the bridges ' + JSON.stringify(r)); assert.equal(r.turns, 0, 'and neither turns back');
+    }),
     run('every piece and toy can be added by tapping', HD8, async t => {
       await t.tap('.card'); await t.wait(300);
       for (const k of ['station', 'crossing', 'tunnel', 'wash', 'crane', 'hill', 'drawbridge']) { await t.tap(`[data-tab="${/crossing|hill|draw/.test(k) ? 0 : 1}"]`); await t.tap(`[data-k=${k}]`); }

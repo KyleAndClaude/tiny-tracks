@@ -431,6 +431,72 @@
     if (p.k !== 'hill') return [0, 0];
     var a = Math.PI * s / geo(p).paths[0].len; return [Math.pow(Math.sin(a), 2), Math.sin(2 * a)];
   }
+  // ---- where tracks cross -------------------------------------------------
+  // The part of the line within `dist` of the point s on path b of p, going one way (r false) or the other (r true).
+  function reach(net, p, b, s, r, dist, stop) {
+    var out = [], g = { id: p.id, b: b, r: r };
+    while (g) {
+      var q = geo(net.get(g.id)).paths[g.b], take = Math.min(dist, g.r ? s : q.len - s); out.push({ id: g.id, b: g.b, r: g.r, s: s, e: g.r ? s - take : s + take });
+      dist -= take; if (dist < 0.001 || out.length > 12) break;
+      g = nextSeg(net, g); if (g && stop && stop(net.get(g.id))) g = null; if (g) s = g.r ? geo(net.get(g.id)).paths[g.b].len : 0;
+    }
+    return out;
+  }
+  function strip(net, w, dist, lift, stop) { // both ways, as points in order and as the stretch of each piece that is covered
+    var pts = [], parts = [];
+    [true, false].forEach(function (back) {
+      var l = []; reach(net, w.p, w.b, w.s, back, dist, stop).forEach(function (g) {
+        var p = net.get(g.id), q = geo(p).paths[g.b], n = Math.max(1, Math.ceil(Math.abs(g.e - g.s) / 0.14)); parts.push({ id: g.id, b: g.b, s0: Math.min(g.s, g.e), s1: Math.max(g.s, g.e) });
+        for (var i = l.length ? 1 : 0; i <= n; i++) { var t = g.s + (g.e - g.s) * i / n, a = at(q, t); a = lift ? lift(p, t, a) : a; l.push([a[0], a[1], a[2] + (g.r === back ? 0 : Math.PI)]); }
+      });
+      if (back) pts = l.reverse(); else pts = pts.concat(l.slice(1));
+    });
+    return { pts: pts, parts: parts };
+  }
+  // Which piece goes over the top: a bridge first, then plain track, then whichever was laid last. Points and other wide things stay below.
+  var OVER = { bridge: 3, straight: 2, short: 2, curve: 2, bend: 2, station: 1, grand: 1, halt: 1, police: 1, fire: 1, crane: 1 };
+  // Everywhere two lines cross without joining. `lift(p, s, point)` may move points that are drawn higher up.
+  function crossings(net, lift) {
+    var lines = [], groups = [], n = 0;
+    net.map.forEach(function (p) {
+      var g = geo(p), rank = n++; (KINDS[p.k].shape === 'T' ? g.paths.slice(0, 2) : g.paths).forEach(function (q, b) {
+        var pts = lift && p.k === 'hill' ? q.pts.map(function (a, i) { return lift(p, q.cum[i], a); }) : q.pts, x = pts.map(function (a) { return a[0]; }), y = pts.map(function (a) { return a[1]; });
+        lines.push({ p: p, b: b, q: q, pts: pts, rank: rank, x0: Math.min.apply(0, x), x1: Math.max.apply(0, x), y0: Math.min.apply(0, y), y1: Math.max.apply(0, y) });
+      });
+    });
+    function ends2(l, s) { return s < 0.03 ? mate(net.idx, l.p, l.q.a) : s > l.q.len - 0.03 ? mate(net.idx, l.p, l.q.z) : true; } // a line that stops here does not cross
+    lines.forEach(function (A, ai) {
+      for (var bi = ai + 1; bi < lines.length; bi++) {
+        var B = lines[bi], e = 1e-6; if (A.p === B.p || A.x0 > B.x1 + e || B.x0 > A.x1 + e || A.y0 > B.y1 + e || B.y0 > A.y1 + e) continue;
+        for (var i = 1; i < A.pts.length; i++) for (var j = 1; j < B.pts.length; j++) {
+          var a = A.pts[i - 1], c = B.pts[j - 1], ux = A.pts[i][0] - a[0], uy = A.pts[i][1] - a[1], vx = B.pts[j][0] - c[0], vy = B.pts[j][1] - c[1], k = ux * vy - uy * vx, sin = k / (Math.hypot(ux, uy) * Math.hypot(vx, vy));
+          if (!(Math.abs(sin) > 0.25)) continue;
+          var t = ((c[0] - a[0]) * vy - (c[1] - a[1]) * vx) / k, u = ((c[0] - a[0]) * uy - (c[1] - a[1]) * ux) / k; if (t < -e || t > 1 + e || u < -e || u > 1 + e) continue;
+          var sa = A.q.cum[i - 1] + t * (A.q.cum[i] - A.q.cum[i - 1]), sb = B.q.cum[j - 1] + u * (B.q.cum[j] - B.q.cum[j - 1]); if (!ends2(A, sa) || !ends2(B, sb)) continue;
+          var x = a[0] + ux * t, y = a[1] + uy * t, G = groups.filter(function (g) { return Math.hypot(g.x - x, g.y - y) < 0.35; })[0]; if (!G) groups.push(G = { x: x, y: y, l: [] });
+          G.l.push({ p: A.p, b: A.b, s: sa, rank: A.rank, a: Math.atan2(uy, ux) }, { p: B.p, b: B.b, s: sb, rank: B.rank, a: Math.atan2(vy, vx) });
+        }
+      }
+    });
+    function low(p) { return !OVER[p.k]; }
+    return groups.map(function (G) {
+      var top = G.l.reduce(function (m, l) { var d = (OVER[l.p.k] || 0) - (OVER[m.p.k] || 0); return d > 0 || (!d && l.rank > m.rank) ? l : m; }), half = 1, seen = {}, over = {}, under = {}, below = []; if (low(top.p)) return null;
+      G.l.forEach(function (l) {
+        var sin = Math.abs(Math.sin(l.a - top.a)), cos = Math.cos(l.a - top.a); if (sin < 0.25) return;
+        reach(net, l.p, l.b, l.s, false, 3.2).concat(reach(net, l.p, l.b, l.s, true, 3.2)).forEach(function (g) { under[g.id] = 1; });
+        var way = Math.round(Math.atan(Math.tan(l.a)) * 4); if (seen[way]) return; seen[way] = 1;
+        half = Math.max(half, Math.min(2.2, (0.63 + 0.43 * Math.abs(cos)) / sin + 0.25)); below.push({ x: G.x, y: G.y, a: top.a, sin: sin, cot: cos / Math.sin(l.a - top.a), pts: strip(net, l, 0.63 / sin + 0.35, lift).pts });
+      });
+      reach(net, top.p, top.b, top.s, false, 3.2).concat(reach(net, top.p, top.b, top.s, true, 3.2)).forEach(function (g) { over[g.id] = 1; });
+      return { top: top, lo: top.s - half, hi: top.s + half, rank: top.rank, k: top.p.k, below: below, spans: [{ x: G.x, y: G.y, over: over, under: under }] };
+    }).filter(Boolean).sort(function (a, b) { return a.rank - b.rank || a.top.b - b.top.b || a.lo - b.lo; }).reduce(function (out, q) { // neighbours on one piece make one long bridge
+      var o = out[out.length - 1]; if (o && o.top.p === q.top.p && o.top.b === q.top.b && q.lo < o.hi + 0.5) { o.hi = Math.max(o.hi, q.hi); o.below = o.below.concat(q.below); o.spans = o.spans.concat(q.spans); } else out.push(q);
+      return out;
+    }, []).map(function (q) {
+      var mid = (q.lo + q.hi) / 2, S = strip(net, { p: q.top.p, b: q.top.b, s: mid }, (q.hi - q.lo) / 2, null, low);
+      return { x: q.spans[0].x, y: q.spans[0].y, rank: q.rank, k: q.k, pts: S.pts, parts: S.parts, below: q.below, spans: q.spans };
+    });
+  }
   // Where is the point s along the train's segments? [x, y, angle, segment, distance along the piece]
   function locate(net, t, s) {
     for (var i = 0; i < t.segs.length; i++) {
@@ -457,6 +523,6 @@
 
   var api = { D: D, W: W, H: H, KINDS: KINDS, mod8: mod8, geo: geo, ends: ends, centre: centre, at: at, index: index, mate: mate,
     openEnds: openEnds, looseEnds: looseEnds, lever: lever, inside: inside, overlaps: overlaps, stacked: stacked, fits: fits, attach: attach, options: options, gapAhead: gapAhead, snap: snap,
-    solve: solve, lay: lay, network: network, seat: seat, valid: valid, advance: advance, ahead: ahead, height: height, locate: locate, nearest: nearest };
+    solve: solve, lay: lay, network: network, seat: seat, valid: valid, advance: advance, ahead: ahead, height: height, crossings: crossings, locate: locate, nearest: nearest };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Track = api;
 })(this);
